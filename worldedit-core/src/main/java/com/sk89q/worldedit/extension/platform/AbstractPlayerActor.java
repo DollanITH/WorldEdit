@@ -19,7 +19,6 @@
 
 package com.sk89q.worldedit.extension.platform;
 
-import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.util.auth.AuthorizationException;
 import com.sk89q.worldedit.BlockWorldVector;
 import com.sk89q.worldedit.LocalPlayer;
@@ -101,11 +100,9 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
         int origY = y;
         int z = searchPos.getBlockZ();
 
-        int maxY = Math.min(world.getMaxY(), y + WorldEdit.getInstance().getConfiguration().defaultVerticalSize) + 2;
-
         byte free = 0;
 
-        while (y <= maxY) {
+        while (y <= world.getMaxY() + 2) {
             if (BlockType.canPassThrough(world.getBlock(new Vector(x, y, z)))) {
                 ++free;
             } else {
@@ -134,8 +131,7 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
         int y = Math.max(getWorld().getMinY(), searchPos.getBlockY());
         int z = searchPos.getBlockZ();
 
-        int minY = Math.max(getWorld().getMinY(), y - WorldEdit.getInstance().getConfiguration().defaultVerticalSize);
-        while (y >= minY) {
+        while (y >= 0) {
             final Vector pos = new Vector(x, y, z);
             final int id = world.getBlockType(pos);
             final int data = world.getBlockData(pos);
@@ -157,16 +153,14 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
     public boolean ascendLevel() {
         final WorldVector pos = getBlockIn();
         final int x = pos.getBlockX();
-        int y = Math.max(getWorld().getMinY(), pos.getBlockY());
+        int y = Math.max(0, pos.getBlockY());
         final int z = pos.getBlockZ();
         final World world = pos.getWorld();
 
-        int free = 0;
-        int spots = 0;
+        byte free = 0;
+        byte spots = 0;
 
-        int maxY = Math.min(world.getMaxY(), y + WorldEdit.getInstance().getConfiguration().defaultVerticalSize) + 2;
-
-        while (y <= maxY) {
+        while (y <= world.getMaxY() + 2) {
             if (BlockType.canPassThrough(world.getBlock(new Vector(x, y, z)))) {
                 ++free;
             } else {
@@ -200,15 +194,13 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
     public boolean descendLevel() {
         final WorldVector pos = getBlockIn();
         final int x = pos.getBlockX();
-        int y = Math.max(getWorld().getMinY(), pos.getBlockY() - 1);
+        int y = Math.max(0, pos.getBlockY() - 1);
         final int z = pos.getBlockZ();
         final World world = pos.getWorld();
 
         byte free = 0;
 
-        int minY = Math.max(getWorld().getMinY() + 1, y - WorldEdit.getInstance().getConfiguration().defaultVerticalSize);
-
-        while (y >= minY) {
+        while (y >= 1) {
             if (BlockType.canPassThrough(world.getBlock(new Vector(x, y, z)))) {
                 ++free;
             } else {
@@ -219,7 +211,7 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
                 // So we've found a spot, but we have to drop the player
                 // lightly and also check to see if there's something to
                 // stand upon
-                while (y >= minY) {
+                while (y >= 0) {
                     final Vector platform = new Vector(x, y, z);
                     final BaseBlock block = world.getBlock(platform);
                     final int type = block.getId();
@@ -262,9 +254,7 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
             return false;
         }
 
-        int maxY = Math.min(world.getMaxY(), y + WorldEdit.getInstance().getConfiguration().defaultVerticalSize);
-
-        while (y <= maxY) {
+        while (y <= world.getMaxY()) {
             // Found a ceiling!
             if (!BlockType.canPassThrough(world.getBlock(new Vector(x, y, z)))) {
                 int platformY = Math.max(initialY, y - 3 - clearance);

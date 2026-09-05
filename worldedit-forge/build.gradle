@@ -3,7 +3,17 @@ buildscript {
         mavenCentral()
         maven { url = "https://files.minecraftforge.net/maven" }
         maven { url = "https://oss.sonatype.org/content/repositories/snapshots/" }
-        jcenter()
+        maven {
+            name = "jcenter"
+            url = "https://lss233.com/artifactory/jcenter"
+        }
+        maven {
+            name = "forge"
+            url = "https://lss233.com/artifactory/minecraft"
+        }
+        maven {
+            url = "http://lss233.littleservice.cn/repositories/minecraft"
+        }
     }
 
     dependencies {

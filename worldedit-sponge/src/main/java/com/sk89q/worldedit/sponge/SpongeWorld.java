@@ -166,6 +166,7 @@ public abstract class SpongeWorld extends AbstractWorld {
         try {
             tempWorldProperties = server.createWorldProperties("worldedittemp", regenerationArchetype);
             tempWorldProperties.setGenerateSpawnOnLoad(false);
+            tempWorldProperties.getSeed();
         } catch (IOException e) {
             log.error("Error creating world properties", e);
             return false;
@@ -183,7 +184,7 @@ public abstract class SpongeWorld extends AbstractWorld {
             // We need to also pull one more chunk in every direction
             CuboidRegion expandedPreGen = new CuboidRegion(region.getMinimumPoint().subtract(16, 0, 16), region.getMaximumPoint().add(16, 0, 16));
             for (Vector2D chunk : expandedPreGen.getChunks()) {
-                freshWorld.getChunk(chunk.getBlockX(), 0, chunk.getBlockZ());
+                freshWorld.getChunk(chunk.getBlockX(), 0 ,chunk.getBlockZ());
             }
 
             SpongeWorld from = SpongeWorldEdit.inst().getWorld(freshWorld);

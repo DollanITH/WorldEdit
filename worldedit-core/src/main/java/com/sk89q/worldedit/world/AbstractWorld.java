@@ -89,11 +89,6 @@ public abstract class AbstractWorld implements World {
     }
 
     @Override
-    public int getMaxY() {
-        return 255;
-    }
-
-    @Override
     public boolean isValidBlockType(int type) {
         return BlockType.fromID(type) != null;
     }

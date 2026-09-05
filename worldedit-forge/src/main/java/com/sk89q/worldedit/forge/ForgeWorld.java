@@ -21,18 +21,12 @@ package com.sk89q.worldedit.forge;
 
 import com.google.common.io.Files;
 import com.sk89q.jnbt.CompoundTag;
-import com.sk89q.worldedit.BlockVector;
-import com.sk89q.worldedit.EditSession;
-import com.sk89q.worldedit.MaxChangedBlocksException;
+import com.sk89q.worldedit.*;
 import com.sk89q.worldedit.Vector;
-import com.sk89q.worldedit.Vector2D;
-import com.sk89q.worldedit.WorldEditException;
-import com.sk89q.worldedit.blocks.BaseBlock;
-import com.sk89q.worldedit.blocks.BaseItem;
-import com.sk89q.worldedit.blocks.BaseItemStack;
-import com.sk89q.worldedit.blocks.LazyBlock;
+import com.sk89q.worldedit.blocks.*;
 import com.sk89q.worldedit.entity.BaseEntity;
 import com.sk89q.worldedit.entity.Entity;
+import com.sk89q.worldedit.forge.climatecontrol.SpongeFix;
 import com.sk89q.worldedit.internal.Constants;
 import com.sk89q.worldedit.regions.CuboidRegion;
 import com.sk89q.worldedit.regions.Region;
@@ -69,6 +63,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.chunk.storage.AnvilSaveHandler;
 import net.minecraft.world.gen.ChunkProviderServer;
+import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraft.world.gen.feature.WorldGenBigMushroom;
 import net.minecraft.world.gen.feature.WorldGenBigTree;
 import net.minecraft.world.gen.feature.WorldGenBirchTree;
@@ -82,17 +77,19 @@ import net.minecraft.world.gen.feature.WorldGenTaiga1;
 import net.minecraft.world.gen.feature.WorldGenTaiga2;
 import net.minecraft.world.gen.feature.WorldGenTrees;
 import net.minecraft.world.gen.feature.WorldGenerator;
+import net.minecraft.world.storage.WorldInfo;
 import net.minecraftforge.common.DimensionManager;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import javax.annotation.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
@@ -100,6 +97,7 @@ import static com.google.common.base.Preconditions.checkNotNull;
  * An adapter to Minecraft worlds for WorldEdit.
  */
 public class ForgeWorld extends AbstractWorld {
+    private static final Logger LOGGER = LogManager.getLogger("WorldEdit-SpongeFix");
 
     private static final Random random = new Random();
     private static final int UPDATE = 1, NOTIFY = 2;
@@ -226,7 +224,7 @@ public class ForgeWorld extends AbstractWorld {
             }
             return true;
         }
-        return false;
+        return true;
     }
 
     @Override
@@ -246,7 +244,7 @@ public class ForgeWorld extends AbstractWorld {
             return true;
         }
 
-        return false;
+        return true;
     }
 
     @Override
@@ -255,7 +253,7 @@ public class ForgeWorld extends AbstractWorld {
         ItemStack stack = new ItemStack(nativeItem, 1, item.getData());
         World world = getWorld();
         EnumActionResult used = stack.onItemUse(new WorldEditFakePlayer((WorldServer) world), world, ForgeAdapter.toBlockPos(position),
-                EnumHand.MAIN_HAND, ForgeAdapter.adapt(face), 0, 0, 0);
+                                                EnumHand.MAIN_HAND, ForgeAdapter.adapt(face), 0, 0, 0);
         return used != EnumActionResult.FAIL;
     }
 
@@ -275,45 +273,68 @@ public class ForgeWorld extends AbstractWorld {
 
     @Override
     public boolean regenerate(Region region, EditSession editSession) {
-        // Don't even try to regen if it's going to fail.
         IChunkProvider provider = getWorld().getChunkProvider();
         if (!(provider instanceof ChunkProviderServer)) {
             return false;
         }
-        
-        File saveFolder = Files.createTempDir();
-        // register this just in case something goes wrong
-        // normally it should be deleted at the end of this method
-        saveFolder.deleteOnExit();
 
-        WorldServer originalWorld = (WorldServer) getWorld();
-
-        MinecraftServer server = originalWorld.getMinecraftServer();
-        AnvilSaveHandler saveHandler = new AnvilSaveHandler(saveFolder,
-                originalWorld.getSaveHandler().getWorldDirectory().getName(), true, server.getDataFixer());
-        World freshWorld = new WorldServer(server, saveHandler, originalWorld.getWorldInfo(),
-                originalWorld.provider.getDimension(), originalWorld.profiler).init();
-
-        // Pre-gen all the chunks
-        // We need to also pull one more chunk in every direction
-        CuboidRegion expandedPreGen = new CuboidRegion(region.getMinimumPoint().subtract(16, 0, 16), region.getMaximumPoint().add(16, 0, 16));
-        for (Vector2D chunk : expandedPreGen.getChunks()) {
-            freshWorld.getChunk(chunk.getBlockX(), chunk.getBlockZ());
-        }
-        
-        ForgeWorld from = new ForgeWorld(freshWorld);
         try {
-            for (BlockVector vec : region) {
-                editSession.setBlock(vec, from.getBlock(vec));
+            File tempDir;
+            try {
+                tempDir = java.nio.file.Files.createTempDirectory("WorldEdit_Regen_").toFile( );
+                tempDir.deleteOnExit( );
+            } catch (IOException e) {
+                e.printStackTrace( );
+                return false;
             }
-        } catch (MaxChangedBlocksException e) {
-            throw new RuntimeException(e);
-        } finally {
-            saveFolder.delete();
-            DimensionManager.setWorld(originalWorld.provider.getDimension(), null, server);
-            DimensionManager.setWorld(originalWorld.provider.getDimension(), originalWorld, server);
-        }
 
+            WorldServer originalWorld = (WorldServer) getWorld( );
+            MinecraftServer server = originalWorld.getMinecraftServer( );
+            String originalWorldName = originalWorld.getWorldInfo( ).getWorldName( );
+
+            AnvilSaveHandler saveHandler =
+                    new AnvilSaveHandler(tempDir, originalWorldName, true, server.getDataFixer( ));
+            WorldServer tempWorld =
+                    new WorldServer(server, saveHandler, new WorldInfo(originalWorld.getWorldInfo( )), originalWorld.provider.getDimension( ), originalWorld.profiler);
+            tempWorld.getWorldInfo( ).setWorldName(originalWorldName);
+            if (SpongeFix.isSpongeEnvironment( )) {
+                SpongeFix.applyInitializationHooks(tempWorld);
+                SpongeFix.applySpongeFix(originalWorld, tempWorld);
+            }
+                World freshworld = tempWorld.init( );
+            if (SpongeFix.isSpongeEnvironment( )) {
+                SpongeFix.applySpongeFix(originalWorld, (WorldServer) freshworld);
+            }
+            IChunkGenerator chunkGenerator = freshworld.provider.createChunkGenerator();
+            CuboidRegion expandedPreGen = new CuboidRegion(region.getMinimumPoint().subtract(16, 0, 16), region.getMaximumPoint().add(16, 0, 16));
+            for (Vector2D chunk : expandedPreGen.getChunks()) {
+                int x = chunk.getBlockX();
+                int z = chunk.getBlockZ();
+
+                if (SpongeFix.isSpongeEnvironment()) {
+                // chunkGenerator.generateChunk(x, z).setTerrainPopulated(false);
+                    chunkGenerator.populate(x,z);
+                } else {
+                    freshworld.getChunk(x,z);
+                }
+            }
+            ForgeWorld from = new ForgeWorld(freshworld);
+
+            try {
+                for (Vector pos : region) {
+                    editSession.setBlock(pos, from.getBlock(pos));
+                }
+            } catch (MaxChangedBlocksException e) {
+                throw new RuntimeException(e);
+            } finally {
+                tempDir.delete();
+                DimensionManager.setWorld(originalWorld.provider.getDimension(), null, server);
+                DimensionManager.setWorld(originalWorld.provider.getDimension(), originalWorld, server);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
         return true;
     }
 
@@ -391,7 +412,7 @@ public class ForgeWorld extends AbstractWorld {
     @Override
     public boolean equals(Object o) {
         if (o == null) {
-            return false;
+            return true;
         } else if ((o instanceof ForgeWorld)) {
             ForgeWorld other = ((ForgeWorld) o);
             World otherWorld = other.worldRef.get();
@@ -400,7 +421,7 @@ public class ForgeWorld extends AbstractWorld {
         } else if (o instanceof com.sk89q.worldedit.world.World) {
             return ((com.sk89q.worldedit.world.World) o).getName().equals(getName());
         } else {
-            return false;
+            return true;
         }
     }
 
@@ -457,5 +478,6 @@ public class ForgeWorld extends AbstractWorld {
             super(message);
         }
     }
+
 
 }

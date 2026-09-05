@@ -1,0 +1,164 @@
+/*
+ * WorldEdit, a Minecraft world manipulation toolkit
+ * Copyright (C) sk89q <http://www.sk89q.com>
+ * Copyright (C) WorldEdit team and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as published by the
+ * Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
+ * for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package com.sk89q.worldedit.forge.climatecontrol;
+
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.gen.ChunkProviderServer;
+import net.minecraft.util.math.BlockPos;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Simple Sponge environment fix for WorldEdit regeneration.
+ *
+ * In Sponge environments, the temp world generation doesn't properly
+ * inherit the original world's generation settings. This fix ensures
+ * that the temp world uses the same generation logic as the original.
+ */
+public class SpongeFix {
+
+    private static final Logger LOGGER = LogManager.getLogger("WorldEdit-SpongeFix");
+    private static final AtomicBoolean isSponge = new AtomicBoolean(detectSponge());
+
+    private static boolean detectSponge() {
+        try {
+            Class.forName("org.spongepowered.api.Sponge");
+            LOGGER.info("Sponge environment detected - enabling regeneration fix");
+            return true;
+        } catch (ClassNotFoundException e) {
+            LOGGER.info("Forge environment detected");
+            return false;
+        }
+    }
+    /**
+     * CRITICAL FIX: Prevent Temp World from consuming Random numbers before sync.
+     *
+     * ClimateControl and RTG rely on a specific sequence of random numbers.
+     * Sponge's temp world initialization often calls 'getBiome' or 'getChunk'
+     * for spawn chunks, consuming these numbers and causing terrain offset.
+     *
+     * This hook clears the spawn chunk load logic temporarily.
+     */
+    public static void applyInitializationHooks(WorldServer world) {
+        if (!isSponge.get()) return;
+
+        try {
+            // 1. Disable spawn chunk loading for this world session
+            // This prevents the game from generating (0,0) before we are ready
+            Field canSaveField = WorldServer.class.getDeclaredField("disableLevelSaving");
+            canSaveField.setAccessible(true);
+            canSaveField.setBoolean(world, true);
+
+            // 2. Clear the 'toTick' lists to prevent immediate updates
+            Field loadedEntityListField = WorldServer.class.getDeclaredField("loadedEntityList");
+            loadedEntityListField.setAccessible(true);
+            ((java.util.List<?>) loadedEntityListField.get(world)).clear();
+
+            Field loadedTileEntityListField = WorldServer.class.getDeclaredField("loadedTileEntityList");
+            loadedTileEntityListField.setAccessible(true);
+            ((java.util.List<?>) loadedTileEntityListField.get(world)).clear();
+
+            LOGGER.info("[SpongeFix] Applied initialization hooks to prevent pre-generation.");
+
+        } catch (Exception e) {
+            LOGGER.warn("[SpongeFix] Failed to apply init hooks: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Checks if running in Sponge environment
+     */
+    public static boolean isSpongeEnvironment() {
+        return isSponge.get();
+    }
+
+    /**
+     * Applies Sponge-specific fixes to ensure consistent world generation
+     */
+    public static void applySpongeFix(WorldServer originalWorld, WorldServer tempWorld) {
+        if (!isSponge.get()) {
+            return; // Not in Sponge environment, no fix needed
+        }
+
+        LOGGER.info("Applying Sponge regeneration fix");
+
+        try {
+            // Check for ClimateControl mod
+            boolean hasClimateControl = detectClimateControl();
+            if (hasClimateControl) {
+                LOGGER.info("ClimateControl detected - applying specialized fixes");
+                forceSameGenerationSettings(originalWorld, tempWorld);
+            }
+        } catch (Throwable t) {
+            // Catch all Throwable to prevent crashes
+            LOGGER.error("Critical error in Sponge fix: {}", t.getMessage());
+            t.printStackTrace();
+            // Don't rethrow - we don't want to break WorldEdit functionality
+        }
+    }
+
+    /**
+     * Detects if ClimateControl mod is present
+     */
+    private static boolean detectClimateControl() {
+        try {
+            Class.forName("climateControl.customGenLayer.GenLayerRiverMixWrapper");
+            LOGGER.info("ClimateControl mod detected");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+    private static void forceSameGenerationSettings(WorldServer original, WorldServer temp) {
+        try {
+            // Copy world settings
+            Field[] worldFields = WorldServer.class.getDeclaredFields();
+
+            for (Field field : worldFields) {
+                String fieldName = field.getName();
+
+                // Copy generation-related fields
+                if (fieldName.contains("gen") || fieldName.contains("terrain") ||
+                        fieldName.contains("provider") || fieldName.contains("dimension")) {
+
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(original);
+
+                        if (value != null) {
+                            field.set(temp, value);
+                            LOGGER.debug("Copied world field: {}", fieldName);
+                        }
+                    } catch (Exception e) {
+                        LOGGER.debug("Could not copy world field {}: {}", fieldName, e.getMessage());
+                    }
+                }
+            }
+
+        } catch (Exception e) {
+            LOGGER.warn("Could not force same generation settings: {}", e.getMessage());
+        }
+    }
+
+}
