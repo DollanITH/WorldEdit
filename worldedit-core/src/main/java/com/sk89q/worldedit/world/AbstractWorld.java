@@ -84,6 +84,11 @@ public abstract class AbstractWorld implements World {
     }
 
     @Override
+    public int getMaxY() {
+        return 255;
+    }
+
+    @Override
     public int getMinY() {
         return 0;
     }

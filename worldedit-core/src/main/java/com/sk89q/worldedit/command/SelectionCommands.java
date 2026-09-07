@@ -194,20 +194,21 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/chunk" },
-        usage = "[x,z coordinates]",
-        flags = "sc",
-        desc = "Set the selection to your current chunk.",
-        help =
-            "Set the selection to the chunk you are currently in.\n" +
-            "With the -s flag, your current selection is expanded\n" +
-            "to encompass all chunks that are part of it.\n\n" +
-            "Specifying coordinates will use those instead of your\n"+
-            "current position. Use -c to specify chunk coordinates,\n" +
-            "otherwise full coordinates will be implied.\n" +
-            "(for example, the coordinates 5,5 are the same as -c 0,0)",
-        min = 0,
-        max = 1
+            aliases = { "/chunk" },
+            usage = "[x,z or x,y,z coordinates]",
+            flags = "sc",
+            desc = "Set the selection to your current chunk.",
+            help =
+                    "Set the selection to the chunk you are currently in.\n" +
+                            "With the -s flag, your current selection is expanded\n" +
+                            "to encompass all chunks that are part of it.\n\n" +
+                            "Specifying coordinates will use those instead of your\n"+
+                            "current position. Use -c to specify chunk coordinates,\n" +
+                            "otherwise full coordinates will be implied.\n" +
+                            "(for example, the coordinates 5,5 are the same as -c 0,0).\n" +
+                            "Y coordinate specifies 256-blocks tall section (for higher worlds)",
+            min = 0,
+            max = 1
     )
     @Logging(POSITION)
     @CommandPermissions("worldedit.selection.chunk")
@@ -218,37 +219,45 @@ public class SelectionCommands {
         if (args.hasFlag('s')) {
             Region region = session.getSelection(world);
 
-            final Vector2D min2D = ChunkStore.toChunk(region.getMinimumPoint());
-            final Vector2D max2D = ChunkStore.toChunk(region.getMaximumPoint());
+            final int minChunkY = Math.floorDiv(world.getMinY(), 256);
+            final int maxChunkY = Math.floorDiv(world.getMaxY(), 256);
 
-            min = new Vector(min2D.getBlockX() * 16, world.getMinY(), min2D.getBlockZ() * 16);
-            max = new Vector(max2D.getBlockX() * 16 + 15, world.getMaxY(), max2D.getBlockZ() * 16 + 15);
+            final Vector minChunk = ChunkStore.toChunk3d(region.getMinimumPoint()).clampY(minChunkY, maxChunkY);
+            final Vector maxChunk = ChunkStore.toChunk3d(region.getMaximumPoint()).clampY(minChunkY, maxChunkY);
+
+            min = minChunk.multiply(16, 256, 16);
+            max = maxChunk.multiply(16, 256, 16).add(15, 255, 15);
 
             player.print("Chunks selected: ("
-                    + min2D.getBlockX() + ", " + min2D.getBlockZ() + ") - ("
-                    + max2D.getBlockX() + ", " + max2D.getBlockZ() + ")");
+                    + minChunk.getBlockX() + ", " + minChunk.getBlockY() + ", " + minChunk.getBlockZ() + ") - ("
+                    + maxChunk.getBlockX() + ", " + maxChunk.getBlockY() + ", " + maxChunk.getBlockZ() + ")");
         } else {
-            final Vector2D min2D;
+            final Vector minChunk;
             if (args.argsLength() == 1) {
                 // coords specified
                 String[] coords = args.getString(0).split(",");
-                if (coords.length != 2) {
+                if (coords.length != 2 && coords.length != 3) {
                     throw new InsufficientArgumentsException("Invalid coordinates specified.");
                 }
                 int x = Integer.parseInt(coords[0]);
+                int y = 0;
                 int z = Integer.parseInt(coords[1]);
-                Vector2D pos = new Vector2D(x, z);
-                min2D = (args.hasFlag('c')) ? pos : ChunkStore.toChunk(pos.toVector());
+                if (coords.length == 3) {
+                    y = z;
+                    z = Integer.parseInt(coords[2]);
+                }
+                Vector pos = new Vector(x, y, z);
+                minChunk = (args.hasFlag('c')) ? pos : ChunkStore.toChunk3d(pos);
             } else {
                 // use player loc
-                min2D = ChunkStore.toChunk(player.getBlockIn());
+                minChunk = ChunkStore.toChunk3d(player.getBlockIn());
             }
 
-            min = new Vector(min2D.getBlockX() * 16, world.getMinY(), min2D.getBlockZ() * 16);
-            max = min.add(15, world.getMaxY(), 15);
+            min = new Vector(minChunk.getBlockX() * 16, minChunk.getY() * 256, minChunk.getBlockZ() * 16);
+            max = min.add(15, 255, 15);
 
             player.print("Chunk selected: "
-                    + min2D.getBlockX() + ", " + min2D.getBlockZ());
+                    + minChunk.getBlockX() + ", " + minChunk.getBlockY() + ", " + minChunk.getBlockZ());
         }
 
         final CuboidRegionSelector selector;
