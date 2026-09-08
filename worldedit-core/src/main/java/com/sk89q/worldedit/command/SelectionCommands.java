@@ -69,17 +69,17 @@ import static com.sk89q.minecraft.util.commands.Logging.LogMode.REGION;
 public class SelectionCommands {
 
     private final WorldEdit we;
-    
+
     public SelectionCommands(WorldEdit we) {
         this.we = we;
     }
 
     @Command(
-        aliases = { "/pos1" },
-        usage = "[coordinates]",
-        desc = "Set position 1",
-        min = 0,
-        max = 1
+            aliases = {"/pos1"},
+            usage = "[coordinates]",
+            desc = "Set position 1",
+            min = 0,
+            max = 1
     )
     @Logging(POSITION)
     @CommandPermissions("worldedit.selection.pos")
@@ -109,11 +109,11 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/pos2" },
-        usage = "[coordinates]",
-        desc = "Set position 2",
-        min = 0,
-        max = 1
+            aliases = {"/pos2"},
+            usage = "[coordinates]",
+            desc = "Set position 2",
+            min = 0,
+            max = 1
     )
     @Logging(POSITION)
     @CommandPermissions("worldedit.selection.pos")
@@ -144,15 +144,15 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/hpos1" },
-        usage = "",
-        desc = "Set position 1 to targeted block",
-        min = 0,
-        max = 0
+            aliases = {"/hpos1"},
+            usage = "",
+            desc = "Set position 1 to targeted block",
+            min = 0,
+            max = 0
     )
     @CommandPermissions("worldedit.selection.hpos")
     public void hpos1(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
-        
+
         Vector pos = player.getBlockTrace(300);
 
         if (pos != null) {
@@ -169,15 +169,15 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/hpos2" },
-        usage = "",
-        desc = "Set position 2 to targeted block",
-        min = 0,
-        max = 0
+            aliases = {"/hpos2"},
+            usage = "",
+            desc = "Set position 2 to targeted block",
+            min = 0,
+            max = 0
     )
     @CommandPermissions("worldedit.selection.hpos")
     public void hpos2(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
-        
+
         Vector pos = player.getBlockTrace(300);
 
         if (pos != null) {
@@ -194,7 +194,7 @@ public class SelectionCommands {
     }
 
     @Command(
-            aliases = { "/chunk" },
+            aliases = {"/chunk"},
             usage = "[x,z or x,y,z coordinates]",
             flags = "sc",
             desc = "Set the selection to your current chunk.",
@@ -202,7 +202,7 @@ public class SelectionCommands {
                     "Set the selection to the chunk you are currently in.\n" +
                             "With the -s flag, your current selection is expanded\n" +
                             "to encompass all chunks that are part of it.\n\n" +
-                            "Specifying coordinates will use those instead of your\n"+
+                            "Specifying coordinates will use those instead of your\n" +
                             "current position. Use -c to specify chunk coordinates,\n" +
                             "otherwise full coordinates will be implied.\n" +
                             "(for example, the coordinates 5,5 are the same as -c 0,0).\n" +
@@ -213,26 +213,40 @@ public class SelectionCommands {
     @Logging(POSITION)
     @CommandPermissions("worldedit.selection.chunk")
     public void chunk(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
+        final World world = player.getWorld();
+        int WORLD_MIN_Y = world.getMinY();
+        int WORLD_MAX_Y = world.getMaxY();
+
+        int SEGMENT_SIZE = 256;
+
         final Vector min;
         final Vector max;
-        final World world = player.getWorld();
+
         if (args.hasFlag('s')) {
             Region region = session.getSelection(world);
 
-            final int minChunkY = Math.floorDiv(world.getMinY(), 256);
-            final int maxChunkY = Math.floorDiv(world.getMaxY(), 256);
+            final int minChunkX = Math.floorDiv(region.getMinimumPoint().getBlockX(), 16);
+            final int minChunkZ = Math.floorDiv(region.getMinimumPoint().getBlockZ(), 16);
+            final int minChunkY = Math.floorDiv(region.getMinimumPoint().getBlockY(), SEGMENT_SIZE);
 
-            final Vector minChunk = ChunkStore.toChunk3d(region.getMinimumPoint()).clampY(minChunkY, maxChunkY);
-            final Vector maxChunk = ChunkStore.toChunk3d(region.getMaximumPoint()).clampY(minChunkY, maxChunkY);
+            final int maxChunkX = Math.floorDiv(region.getMaximumPoint().getBlockX(), 16);
+            final int maxChunkZ = Math.floorDiv(region.getMaximumPoint().getBlockZ(), 16);
+            final int maxChunkY = Math.floorDiv(region.getMaximumPoint().getBlockY(), SEGMENT_SIZE);
 
-            min = minChunk.multiply(16, 256, 16);
-            max = maxChunk.multiply(16, 256, 16).add(15, 255, 15);
+            final int minY = Math.max(minChunkY * SEGMENT_SIZE, WORLD_MIN_Y);
+            final int maxY = Math.min(maxChunkY * SEGMENT_SIZE + (SEGMENT_SIZE - 1), WORLD_MAX_Y);
+
+            min = new Vector(minChunkX * 16, minY, minChunkZ * 16);
+            max = new Vector(maxChunkX * 16 + 15, maxY, maxChunkZ * 16 + 15);
 
             player.print("Chunks selected: ("
-                    + minChunk.getBlockX() + ", " + minChunk.getBlockY() + ", " + minChunk.getBlockZ() + ") - ("
-                    + maxChunk.getBlockX() + ", " + maxChunk.getBlockY() + ", " + maxChunk.getBlockZ() + ")");
+                    + minChunkX + ", " + minChunkY + ", " + minChunkZ + ") - ("
+                    + maxChunkX + ", " + maxChunkY + ", " + maxChunkZ + ")");
         } else {
-            final Vector minChunk;
+            final int chunkX;
+            final int chunkY;
+            final int chunkZ;
+
             if (args.argsLength() == 1) {
                 // coords specified
                 String[] coords = args.getString(0).split(",");
@@ -246,18 +260,31 @@ public class SelectionCommands {
                     y = z;
                     z = Integer.parseInt(coords[2]);
                 }
-                Vector pos = new Vector(x, y, z);
-                minChunk = (args.hasFlag('c')) ? pos : ChunkStore.toChunk3d(pos);
+
+                if (args.hasFlag('c')) {
+                    chunkX = x;
+                    chunkY = y;
+                    chunkZ = z;
+                } else {
+                    chunkX = Math.floorDiv(x, 16);
+                    chunkY = Math.floorDiv(y, SEGMENT_SIZE);
+                    chunkZ = Math.floorDiv(z, 16);
+                }
             } else {
                 // use player loc
-                minChunk = ChunkStore.toChunk3d(player.getBlockIn());
+                Vector pos = player.getBlockIn();
+                chunkX = Math.floorDiv(pos.getBlockX(), 16);
+                chunkY = Math.floorDiv(pos.getBlockY(), SEGMENT_SIZE);
+                chunkZ = Math.floorDiv(pos.getBlockZ(), 16);
             }
 
-            min = new Vector(minChunk.getBlockX() * 16, minChunk.getY() * 256, minChunk.getBlockZ() * 16);
-            max = min.add(15, 255, 15);
+            final int minY = Math.max(chunkY * SEGMENT_SIZE, WORLD_MIN_Y);
+            final int maxY = Math.min(chunkY * SEGMENT_SIZE + (SEGMENT_SIZE - 1), WORLD_MAX_Y);
 
-            player.print("Chunk selected: "
-                    + minChunk.getBlockX() + ", " + minChunk.getBlockY() + ", " + minChunk.getBlockZ());
+            min = new Vector(chunkX * 16, minY, chunkZ * 16);
+            max = new Vector(chunkX * 16 + 15, maxY, chunkZ * 16 + 15);
+
+            player.print("Chunk selected: " + chunkX + ", " + chunkY + ", " + chunkZ);
         }
 
         final CuboidRegionSelector selector;
@@ -271,15 +298,14 @@ public class SelectionCommands {
         session.setRegionSelector(world, selector);
 
         session.dispatchCUISelection(player);
-
     }
 
     @Command(
-        aliases = { "/wand" },
-        usage = "",
-        desc = "Get the wand object",
-        min = 0,
-        max = 0
+            aliases = {"/wand"},
+            usage = "",
+            desc = "Get the wand object",
+            min = 0,
+            max = 0
     )
     @CommandPermissions("worldedit.wand")
     public void wand(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
@@ -289,15 +315,15 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "toggleeditwand" },
-        usage = "",
-        desc = "Toggle functionality of the edit wand",
-        min = 0,
-        max = 0
+            aliases = {"toggleeditwand"},
+            usage = "",
+            desc = "Toggle functionality of the edit wand",
+            min = 0,
+            max = 0
     )
     @CommandPermissions("worldedit.wand.toggle")
     public void toggleWand(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
-        
+
         session.setToolControl(!session.isToolControlEnabled());
 
         if (session.isToolControlEnabled()) {
@@ -308,11 +334,11 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/expand" },
-        usage = "<amount> [reverse-amount] <direction>",
-        desc = "Expand the selection area",
-        min = 1,
-        max = 3
+            aliases = {"/expand"},
+            usage = "<amount> [reverse-amount] <direction>",
+            desc = "Expand the selection area",
+            min = 1,
+            max = 3
     )
     @Logging(REGION)
     @CommandPermissions("worldedit.selection.expand")
@@ -345,39 +371,39 @@ public class SelectionCommands {
         int reverseChange = 0;
 
         switch (args.argsLength()) {
-        case 2:
-            // Either a reverse amount or a direction
-            try {
+            case 2:
+                // Either a reverse amount or a direction
+                try {
+                    reverseChange = args.getInteger(1);
+                    dirs.add(we.getDirection(player, "me"));
+                } catch (NumberFormatException e) {
+                    if (args.getString(1).contains(",")) {
+                        String[] split = args.getString(1).split(",");
+                        for (String s : split) {
+                            dirs.add(we.getDirection(player, s.toLowerCase()));
+                        }
+                    } else {
+                        dirs.add(we.getDirection(player, args.getString(1).toLowerCase()));
+                    }
+                }
+                break;
+
+            case 3:
+                // Both reverse amount and direction
                 reverseChange = args.getInteger(1);
-                dirs.add(we.getDirection(player, "me"));
-            } catch (NumberFormatException e) {
-                if (args.getString(1).contains(",")) {
-                    String[] split = args.getString(1).split(",");
+                if (args.getString(2).contains(",")) {
+                    String[] split = args.getString(2).split(",");
                     for (String s : split) {
                         dirs.add(we.getDirection(player, s.toLowerCase()));
                     }
                 } else {
-                    dirs.add(we.getDirection(player, args.getString(1).toLowerCase()));
+                    dirs.add(we.getDirection(player, args.getString(2).toLowerCase()));
                 }
-            }
-            break;
+                break;
 
-        case 3:
-            // Both reverse amount and direction
-            reverseChange = args.getInteger(1);
-            if (args.getString(2).contains(",")) {
-                String[] split = args.getString(2).split(",");
-                for (String s : split) {
-                    dirs.add(we.getDirection(player, s.toLowerCase()));
-                }
-            } else {
-                dirs.add(we.getDirection(player, args.getString(2).toLowerCase()));
-            }
-            break;
-
-        default:
-            dirs.add(we.getDirection(player, "me"));
-            break;
+            default:
+                dirs.add(we.getDirection(player, "me"));
+                break;
 
         }
 
@@ -396,18 +422,18 @@ public class SelectionCommands {
 
         session.getRegionSelector(player.getWorld()).learnChanges();
         int newSize = region.getArea();
-        
+
         session.getRegionSelector(player.getWorld()).explainRegionAdjust(player, session);
 
         player.print("Region expanded " + (newSize - oldSize) + " blocks.");
     }
 
     @Command(
-        aliases = { "/contract" },
-        usage = "<amount> [reverse-amount] [direction]",
-        desc = "Contract the selection area",
-        min = 1,
-        max = 3
+            aliases = {"/contract"},
+            usage = "<amount> [reverse-amount] [direction]",
+            desc = "Contract the selection area",
+            min = 1,
+            max = 3
     )
     @Logging(REGION)
     @CommandPermissions("worldedit.selection.contract")
@@ -418,39 +444,39 @@ public class SelectionCommands {
         int reverseChange = 0;
 
         switch (args.argsLength()) {
-        case 2:
-            // Either a reverse amount or a direction
-            try {
+            case 2:
+                // Either a reverse amount or a direction
+                try {
+                    reverseChange = args.getInteger(1);
+                    dirs.add(we.getDirection(player, "me"));
+                } catch (NumberFormatException e) {
+                    if (args.getString(1).contains(",")) {
+                        String[] split = args.getString(1).split(",");
+                        for (String s : split) {
+                            dirs.add(we.getDirection(player, s.toLowerCase()));
+                        }
+                    } else {
+                        dirs.add(we.getDirection(player, args.getString(1).toLowerCase()));
+                    }
+                }
+                break;
+
+            case 3:
+                // Both reverse amount and direction
                 reverseChange = args.getInteger(1);
-                dirs.add(we.getDirection(player, "me"));
-            } catch (NumberFormatException e) {
-                if (args.getString(1).contains(",")) {
-                    String[] split = args.getString(1).split(",");
+                if (args.getString(2).contains(",")) {
+                    String[] split = args.getString(2).split(",");
                     for (String s : split) {
                         dirs.add(we.getDirection(player, s.toLowerCase()));
                     }
                 } else {
-                    dirs.add(we.getDirection(player, args.getString(1).toLowerCase()));
+                    dirs.add(we.getDirection(player, args.getString(2).toLowerCase()));
                 }
-            }
-            break;
+                break;
 
-        case 3:
-            // Both reverse amount and direction
-            reverseChange = args.getInteger(1);
-            if (args.getString(2).contains(",")) {
-                String[] split = args.getString(2).split(",");
-                for (String s : split) {
-                    dirs.add(we.getDirection(player, s.toLowerCase()));
-                }
-            } else {
-                dirs.add(we.getDirection(player, args.getString(2).toLowerCase()));
-            }
-            break;
-
-        default:
-            dirs.add(we.getDirection(player, "me"));
-            break;
+            default:
+                dirs.add(we.getDirection(player, "me"));
+                break;
         }
 
         try {
@@ -467,7 +493,7 @@ public class SelectionCommands {
             }
             session.getRegionSelector(player.getWorld()).learnChanges();
             int newSize = region.getArea();
-            
+
             session.getRegionSelector(player.getWorld()).explainRegionAdjust(player, session);
 
 
@@ -478,11 +504,11 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/shift" },
-        usage = "<amount> [direction]",
-        desc = "Shift the selection area",
-        min = 1,
-        max = 2
+            aliases = {"/shift"},
+            usage = "<amount> [direction]",
+            desc = "Shift the selection area",
+            min = 1,
+            max = 2
     )
     @Logging(REGION)
     @CommandPermissions("worldedit.selection.shift")
@@ -520,17 +546,17 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/outset" },
-        usage = "<amount>",
-        desc = "Outset the selection area",
-        help =
-            "Expands the selection by the given amount in all directions.\n" +
-            "Flags:\n" +
-            "  -h only expand horizontally\n" +
-            "  -v only expand vertically\n",
-        flags = "hv",
-        min = 1,
-        max = 1
+            aliases = {"/outset"},
+            usage = "<amount>",
+            desc = "Outset the selection area",
+            help =
+                    "Expands the selection by the given amount in all directions.\n" +
+                            "Flags:\n" +
+                            "  -h only expand horizontally\n" +
+                            "  -v only expand vertically\n",
+            flags = "hv",
+            min = 1,
+            max = 1
     )
     @Logging(REGION)
     @CommandPermissions("worldedit.selection.outset")
@@ -543,17 +569,17 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/inset" },
-        usage = "<amount>",
-        desc = "Inset the selection area",
-        help =
-            "Contracts the selection by the given amount in all directions.\n" +
-            "Flags:\n" +
-            "  -h only contract horizontally\n" +
-            "  -v only contract vertically\n",
-        flags = "hv",
-        min = 1,
-        max = 1
+            aliases = {"/inset"},
+            usage = "<amount>",
+            desc = "Inset the selection area",
+            help =
+                    "Contracts the selection by the given amount in all directions.\n" +
+                            "Flags:\n" +
+                            "  -h only contract horizontally\n" +
+                            "  -v only contract vertically\n",
+            flags = "hv",
+            min = 1,
+            max = 1
     )
     @Logging(REGION)
     @CommandPermissions("worldedit.selection.inset")
@@ -585,16 +611,16 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/size" },
-        flags = "c",
-        usage = "",
-        desc = "Get information about the selection",
-        min = 0,
-        max = 0
+            aliases = {"/size"},
+            flags = "c",
+            usage = "",
+            desc = "Get information about the selection",
+            min = 0,
+            max = 0
     )
     @CommandPermissions("worldedit.selection.size")
     public void size(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
-        
+
         if (args.hasFlag('c')) {
             ClipboardHolder holder = session.getClipboard();
             Clipboard clipboard = holder.getClipboard();
@@ -608,20 +634,20 @@ public class SelectionCommands {
             player.print("# of blocks: " + (int) (size.getX() * size.getY() * size.getZ()));
             return;
         }
-        
+
         Region region = session.getSelection(player.getWorld());
         Vector size = region.getMaximumPoint()
                 .subtract(region.getMinimumPoint())
                 .add(1, 1, 1);
-        
+
         player.print("Type: " + session.getRegionSelector(player.getWorld())
                 .getTypeName());
-        
+
         for (String line : session.getRegionSelector(player.getWorld())
                 .getInformationLines()) {
             player.print(line);
         }
-        
+
         player.print("Size: " + size);
         player.print("Cuboid distance: " + region.getMaximumPoint().distance(region.getMinimumPoint()));
         player.print("# of blocks: " + region.getArea());
@@ -629,12 +655,12 @@ public class SelectionCommands {
 
 
     @Command(
-        aliases = { "/count" },
-        usage = "<block>",
-        desc = "Counts the number of a certain type of block",
-        flags = "d",
-        min = 1,
-        max = 1
+            aliases = {"/count"},
+            usage = "<block>",
+            desc = "Counts the number of a certain type of block",
+            flags = "d",
+            min = 1,
+            max = 1
     )
     @CommandPermissions("worldedit.analysis.count")
     public void count(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
@@ -655,16 +681,16 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/distr" },
-        usage = "",
-        desc = "Get the distribution of blocks in the selection",
-        help =
-            "Gets the distribution of blocks in the selection.\n" +
-            "The -c flag gets the distribution of your clipboard.\n" +
-            "The -d flag separates blocks by data",
-        flags = "cd",
-        min = 0,
-        max = 0
+            aliases = {"/distr"},
+            usage = "",
+            desc = "Get the distribution of blocks in the selection",
+            help =
+                    "Gets the distribution of blocks in the selection.\n" +
+                            "The -c flag gets the distribution of your clipboard.\n" +
+                            "The -d flag separates blocks by data",
+            flags = "cd",
+            min = 0,
+            max = 0
     )
     @CommandPermissions("worldedit.analysis.distr")
     public void distr(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException, CommandException {
@@ -717,12 +743,12 @@ public class SelectionCommands {
     }
 
     @Command(
-        aliases = { "/sel", ";", "/desel", "/deselect" },
-        flags = "d",
-        usage = "[cuboid|extend|poly|ellipsoid|sphere|cyl|convex]",
-        desc = "Choose a region selector",
-        min = 0,
-        max = 1
+            aliases = {"/sel", ";", "/desel", "/deselect"},
+            flags = "d",
+            usage = "[cuboid|extend|poly|ellipsoid|sphere|cyl|convex]",
+            desc = "Choose a region selector",
+            min = 0,
+            max = 1
     )
     public void select(Player player, LocalSession session, EditSession editSession, CommandContext args) throws WorldEditException {
         final World world = player.getWorld();
