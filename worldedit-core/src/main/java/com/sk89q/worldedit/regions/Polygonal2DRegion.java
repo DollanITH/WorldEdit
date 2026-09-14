@@ -140,8 +140,8 @@ public class Polygonal2DRegion extends AbstractRegion implements FlatRegion {
         minY = Math.min(oldMinY, oldMaxY);
         maxY = Math.max(oldMinY, oldMaxY);
 
-        minY = Math.min(Math.max(world == null ? 0 : world.getMinY(), minY), world == null ? 255 : world.getMaxY());
-        maxY = Math.min(Math.max(world == null ? 0 : world.getMinY(), maxY), world == null ? 255 : world.getMaxY());
+        minY = Math.min(Math.max(getWorldMinY(), minY), getWorldMaxY());
+        maxY = Math.min(Math.max(getWorldMinY(), maxY), getWorldMaxY());
 
         min = new Vector2D(minX, minZ);
         max = new Vector2D(maxX, maxZ);

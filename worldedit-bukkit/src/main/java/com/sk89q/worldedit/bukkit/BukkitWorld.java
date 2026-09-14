@@ -367,6 +367,19 @@ public class BukkitWorld extends LocalWorld {
     }
 
     @Override
+    public int getMinY() {
+        // 本模块编译目标是 1.9.4 的 Bukkit API，getMinHeight() 只存在于 1.17.1+
+        // 运行时（1.18+ 世界的最低 Y 为 -64），因此通过反射调用：
+        // 新版本返回真实最低 Y，旧版本回退为 0，不影响旧服务器行为。
+        try {
+            java.lang.reflect.Method method = org.bukkit.World.class.getMethod("getMinHeight");
+            return ((Number) method.invoke(getWorld())).intValue();
+        } catch (Exception ignored) {
+            return 0;
+        }
+    }
+
+    @Override
     public void fixAfterFastMode(Iterable<BlockVector2D> chunks) {
         World world = getWorld();
         for (BlockVector2D chunkPos : chunks) {

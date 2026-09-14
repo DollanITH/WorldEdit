@@ -1560,9 +1560,7 @@ public class EditSession implements Extent {
      * @param radius the radius
      * @return number of blocks affected
      * @throws MaxChangedBlocksException thrown if too many blocks are changed
-     * @deprecated Use {@link #thaw(Vector, double, int)}
      */
-    @Deprecated
     public int thaw(Vector position, double radius)
             throws MaxChangedBlocksException {
         return thaw(position, radius, WorldEdit.getInstance().getConfiguration().defaultVerticalSize);
@@ -1639,9 +1637,7 @@ public class EditSession implements Extent {
      * @param radius a radius
      * @return number of blocks affected
      * @throws MaxChangedBlocksException thrown if too many blocks are changed
-     * @deprecated Use {@link #simulateSnow(Vector, double, int)}
      */
-    @Deprecated
     public int simulateSnow(Vector position, double radius) throws MaxChangedBlocksException {
         return simulateSnow(position, radius, WorldEdit.getInstance().getConfiguration().defaultVerticalSize);
     }
@@ -1725,7 +1721,7 @@ public class EditSession implements Extent {
      * @param radius a radius
      * @return number of blocks affected
      * @throws MaxChangedBlocksException thrown if too many blocks are changed
-     * @deprecated Use {@link #green(Vector, double, int, boolean)}.
+     * @deprecated Use {@link #green(Vector, double, boolean)}.
      */
     @Deprecated
     public int green(Vector position, double radius) throws MaxChangedBlocksException {
@@ -1740,9 +1736,7 @@ public class EditSession implements Extent {
      * @param onlyNormalDirt only affect normal dirt (data value 0)
      * @return number of blocks affected
      * @throws MaxChangedBlocksException thrown if too many blocks are changed
-     * @deprecated Use {@link #green(Vector, double, int, boolean)}.
      */
-    @Deprecated
     public int green(Vector position, double radius, boolean onlyNormalDirt)
             throws MaxChangedBlocksException {
         return green(position, radius, WorldEdit.getInstance().getConfiguration().defaultVerticalSize, onlyNormalDirt);

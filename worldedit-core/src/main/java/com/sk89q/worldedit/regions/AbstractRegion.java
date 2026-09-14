@@ -65,6 +65,25 @@ public abstract class AbstractRegion implements Region {
         this.world = world;
     }
 
+    /**
+     * Get the minimum Y of the world, or no limit if no world is set.
+     *
+     * <p>When the region has no world (e.g. a cuboid rebuilt from raw
+     * coordinates inside a command), the bounds must not be clamped to the
+     * legacy {@code [0, 255]} range, otherwise negative Y selections on
+     * extended-height worlds (1.18+, min Y = -64) would be destroyed.</p>
+     */
+    protected final int getWorldMinY() {
+        return world == null ? Integer.MIN_VALUE : world.getMinY();
+    }
+
+    /**
+     * Get the maximum Y of the world, or no limit if no world is set.
+     */
+    protected final int getWorldMaxY() {
+        return world == null ? Integer.MAX_VALUE : world.getMaxY();
+    }
+
     @Override
     public void shift(Vector change) throws RegionOperationException {
         expand(change);

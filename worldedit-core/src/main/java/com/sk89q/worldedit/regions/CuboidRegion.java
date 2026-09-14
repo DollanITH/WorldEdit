@@ -112,8 +112,11 @@ public class CuboidRegion extends AbstractRegion implements FlatRegion {
      * Clamps the cuboid according to boundaries of the world.
      */
     private void recalculate() {
-        pos1 = pos1.clampY(world == null ? 0 : world.getMinY(), world == null ? 255 : world.getMaxY());
-        pos2 = pos2.clampY(world == null ? 0 : world.getMinY(), world == null ? 255 : world.getMaxY());
+        // Clamp to the world's real height bounds (e.g. -64..319 on 1.18+),
+        // and do not clamp at all when no world is set, so negative Y ranges
+        // are preserved for worldless regions (see getWorldMinY()/getWorldMaxY()).
+        pos1 = pos1.clampY(getWorldMinY(), getWorldMaxY());
+        pos2 = pos2.clampY(getWorldMinY(), getWorldMaxY());
     }
 
     /**
