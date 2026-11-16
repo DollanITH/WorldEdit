@@ -1,0 +1,137 @@
+﻿WorldEdit - NOTICE
+===================
+
+This distribution is a MODIFIED VERSION of WorldEdit 6.1.11.
+
+It is an UNOFFICIAL build. It is not affiliated with, endorsed by, or
+supported by EngineHub, sk89q, or the upstream WorldEdit contributors.
+
+
+Upstream project
+----------------
+Name            : WorldEdit - an in-game voxel map editor for Minecraft
+Version         : 6.1.11
+Source          : https://github.com/sk89q/WorldEdit
+Base commit used: d0a11d3c  "Merge branch 'feature/cubic-chunks' into
+                  feature/cubic-chunks-new"  (2020-05-11)
+Copyright       : WorldEdit contributors, including sk89q, TomyLobo,
+                  wizjany, Matthew Miller, zml2008, Kenzie Togami and others.
+                  See the commit history for the full list.
+
+
+Modifications
+-------------
+Modified by         : jhxiaochen
+Modification dates  : 2026-09-06 through 2026-09-14
+Fork repository     : https://github.com/DollanITH/WorldEdit
+Fork HEAD commit    : a56d6c8c  "fix //walls cannot affect -y (y<0)"
+                      (2026-09-14)
+Copyright of the    : Copyright (C) 2026 jhxiaochen
+modifications
+
+The following files differ from the upstream base commit in a way that
+affects program behaviour, packaging or configuration. Whitespace-only and
+line-ending-only differences are excluded from this list.
+
+  Build / packaging / configuration
+    .gitignore, .travis.yml, settings.gradle, build.gradle,
+    gradlew, gradle/wrapper/gradle-wrapper.properties,
+    gradle/wrapper/gradle-wrapper.jar,
+    worldedit-core/build.gradle, worldedit-forge/build.gradle,
+    worldedit-sponge/build.gradle,
+    config/checkstyle/checkstyle.xml (removed)
+
+  Core (worldedit-core)
+    src/main/java/com/sk89q/worldedit/EditSession.java
+    src/main/java/com/sk89q/worldedit/blocks/BaseBlock.java
+    src/main/java/com/sk89q/worldedit/command/SelectionCommands.java
+    src/main/java/com/sk89q/worldedit/extension/platform/AbstractPlayerActor.java
+    src/main/java/com/sk89q/worldedit/regions/AbstractRegion.java
+    src/main/java/com/sk89q/worldedit/regions/CuboidRegion.java
+    src/main/java/com/sk89q/worldedit/regions/Polygonal2DRegion.java
+    src/main/java/com/sk89q/worldedit/world/AbstractWorld.java
+    src/main/java/com/sk89q/worldedit/world/storage/ChunkStore.java
+
+  Bukkit platform (worldedit-bukkit)
+    src/main/java/com/sk89q/worldedit/bukkit/BukkitWorld.java
+
+  Forge platform (worldedit-forge)
+    src/main/java/com/sk89q/worldedit/forge/ForgeWorld.java
+    src/main/java/com/sk89q/worldedit/forge/climatecontrol/SpongeFix.java (new file)
+
+  Sponge platform (worldedit-sponge)
+    src/main/java/com/sk89q/worldedit/sponge/SpongeWorld.java
+
+Summary of what these changes do:
+
+  - SelectionCommands: reject chunk sections that fall outside the world
+    bounds (fix for //chunk); further command behaviour adjustments.
+  - EditSession, BukkitWorld, AbstractPlayerActor: allow editing in
+    negative-Y space (y < 0).
+  - AbstractRegion, CuboidRegion, Polygonal2DRegion: region containment and
+    minimum-Y handling, so operations such as //walls no longer act below
+    y = 0.
+  - AbstractWorld, ChunkStore: world height and chunk storage handling.
+  - ForgeWorld, SpongeFix: Forge platform integration adjustments.
+  - Build scripts: build environment and dependency-repository adaptations
+    needed to build this fork.
+
+Non-functional changes:
+  - Line endings of many source files were normalised to CRLF in commit
+    a698ae7e. This changes bytes, not program logic.
+  - Upstream editor backup files were accidentally committed:
+    forge/ForgeWorld.java.bak, forge/ForgeWorld.java.bak(.backup) and
+    forge/climatecontrol/SpongeFix.java.backup. They are NOT part of the
+    functional change and are NOT intended to be shipped.
+
+Commit summary since the upstream base commit:
+
+  a698ae7e  2026-09-06  project adaptation, build scripts, command and
+                        region adjustments
+  eff15417  2026-09-08  fixes (world height / chunk handling, commands)
+  f8e83201  2026-09-08  fix //chunk section outside the world
+  a56d6c8c  2026-09-14  fix //walls cannot affect -y (y<0)
+
+
+License
+-------
+WorldEdit as a whole is licensed under the GNU General Public License,
+version 3. A copy is included in this distribution as LICENSE.txt.
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License, version 3, as
+    published by the Free Software Foundation.
+
+    This program is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see
+    <https://www.gnu.org/licenses/gpl-3.0.html>.
+
+The upstream project grants version 3 only. No "or any later version"
+option is offered for the upstream code, and none is added here.
+
+New contributions to the upstream repository are licensed under the GNU
+Lesser General Public License v3 (see the "Contribution License" section of
+LICENSE.txt). This fork redistributes the combined work under GPL-3.0, as
+permitted by LGPL-3.0 section 3(b).
+
+Third-party components bundled in, or required by, this distribution are
+listed in THIRD-PARTY-LICENSES.txt together with their full license texts.
+
+
+Corresponding Source
+--------------------
+https://github.com/DollanITH/WorldEdit/tree/a56d6c8c
+
+Build instructions are in COMPILING.md in the same repository.
+
+The Corresponding Source is the complete work under the terms of section 6
+of the GPL: it includes all source files, the build scripts
+(build.gradle, settings.gradle, gradlew, gradle/wrapper/*), the Access
+Transformer (worldedit-forge/src/main/resources/META-INF/worldedit_at.cfg),
+and every modification listed above. It is distributed under the same
+license as the object code, at no charge, from the URL above.

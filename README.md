@@ -32,3 +32,23 @@ Links
 * [Issue tracker](http://youtrack.sk89q.com/issues/WORLDEDIT)
 * [Continuous integration](http://builds.enginehub.org) [![Build Status](https://travis-ci.org/sk89q/WorldEdit.svg?branch=master)](https://travis-ci.org/sk89q/WorldEdit)
 * [End-user documentation](http://wiki.sk89q.com/wiki/WorldEdit)
+
+
+License
+-------
+
+WorldEdit as a whole is licensed under the **GNU General Public License,
+version 3** (`LICENSE.txt`). This repository is a modified, unofficial fork
+of WorldEdit 6.1.11 and is **not affiliated with or endorsed by EngineHub /
+sk89q**.
+
+Every modification relative to the upstream code is listed in `NOTICE`.
+Third-party components and their full license texts are listed in
+`THIRD-PARTY-LICENSES.txt`.
+
+Corresponding source: <https://github.com/DollanITH/WorldEdit>
+
+New contributions to the upstream project are licensed under LGPL-3.0
+(see the "Contribution License" section of `LICENSE.txt`); this fork
+redistributes the combined work under GPL-3.0 as permitted by LGPL-3.0
+section 3(b).
