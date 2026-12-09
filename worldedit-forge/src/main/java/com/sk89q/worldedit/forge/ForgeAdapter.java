@@ -19,12 +19,22 @@
 
 package com.sk89q.worldedit.forge;
 
+import com.google.common.base.Optional;
 import com.sk89q.worldedit.Vector;
+import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.util.Direction;
 import com.sk89q.worldedit.world.World;
+import net.minecraft.block.properties.IProperty;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 
 final class ForgeAdapter {
 
@@ -62,6 +72,73 @@ final class ForgeAdapter {
 
     public static BlockPos toBlockPos(Vector vector) {
         return new BlockPos(vector.getBlockX(), vector.getBlockY(), vector.getBlockZ());
+    }
+
+    public static Map<String, String> getStateProperties(IBlockState state) {
+        Map<String, String> properties = new LinkedHashMap<String, String>();
+        for (IProperty<?> property : state.getPropertyKeys()) {
+            properties.put(property.getName(), getPropertyValue(state, property));
+        }
+        return Collections.unmodifiableMap(properties);
+    }
+
+    public static Map<String, Set<String>> getStatePropertyValues(IBlockState state) {
+        Map<String, Set<String>> properties = new LinkedHashMap<String, Set<String>>();
+        for (IProperty<?> property : state.getPropertyKeys()) {
+            Set<String> values = new LinkedHashSet<String>();
+            for (Comparable<?> value : property.getAllowedValues()) {
+                values.add(getPropertyName(property, value));
+            }
+            properties.put(property.getName(), Collections.unmodifiableSet(values));
+        }
+        return Collections.unmodifiableMap(properties);
+    }
+
+    public static IBlockState applyStateProperties(IBlockState state, Map<String, String> values)
+            throws BlockStateException {
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            IProperty<?> property = null;
+            for (IProperty<?> candidate : state.getPropertyKeys()) {
+                if (candidate.getName().equals(entry.getKey())) {
+                    property = candidate;
+                    break;
+                }
+            }
+            if (property == null) {
+                throw new BlockStateException("Unknown block state property '" + entry.getKey() + "'");
+            }
+            state = applyProperty(state, property, entry.getKey(), entry.getValue());
+        }
+        return state;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> String getPropertyValue(IBlockState state, IProperty<?> property) {
+        IProperty<T> typedProperty = (IProperty<T>) property;
+        return typedProperty.getName(state.getValue(typedProperty));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> String getPropertyName(IProperty<?> property, Comparable<?> value) {
+        IProperty<T> typedProperty = (IProperty<T>) property;
+        return typedProperty.getName((T) value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> IBlockState applyProperty(
+            IBlockState state, IProperty<?> property, String name, String value) throws BlockStateException {
+        IProperty<T> typedProperty = (IProperty<T>) property;
+        Optional<T> parsedValue = typedProperty.parseValue(value);
+        if (!parsedValue.isPresent()) {
+            throw new BlockStateException("Invalid value '" + value + "' for block state property '" + name + "'");
+        }
+        return state.withProperty(typedProperty, parsedValue.get());
+    }
+
+    public static class BlockStateException extends WorldEditException {
+        private BlockStateException(String message) {
+            super(message);
+        }
     }
 
 }

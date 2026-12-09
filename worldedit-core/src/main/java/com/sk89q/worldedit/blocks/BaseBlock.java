@@ -19,6 +19,8 @@
 
 package com.sk89q.worldedit.blocks;
 
+import com.google.common.collect.Interner;
+import com.google.common.collect.Interners;
 import com.sk89q.jnbt.CompoundTag;
 import com.sk89q.jnbt.StringTag;
 import com.sk89q.jnbt.Tag;
@@ -29,6 +31,10 @@ import com.sk89q.worldedit.world.registry.WorldData;
 
 import javax.annotation.Nullable;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Represents a mutable "snapshot" of a block.
@@ -56,6 +62,8 @@ import java.util.Collection;
 @SuppressWarnings("deprecation")
 public class BaseBlock extends Block implements TileEntityBlock {
 
+    private static final Interner<Map<String, String>> STATE_PROPERTIES_INTERNER = Interners.newWeakInterner();
+
     /**
      * Indicates the highest possible block ID (inclusive) that can be used.
      * This value is subject to change depending on the implementation, but
@@ -78,6 +86,7 @@ public class BaseBlock extends Block implements TileEntityBlock {
     private short data;
     @Nullable
     private CompoundTag nbtData;
+    private Map<String, String> stateProperties = Collections.emptyMap();
 
     /**
      * Construct a block with the given ID and a data value of 0.
@@ -123,6 +132,7 @@ public class BaseBlock extends Block implements TileEntityBlock {
      */
     public BaseBlock(BaseBlock other) {
         this(other.getId(), other.getData(), other.getNbtData());
+        setStateProperties(other.getStateProperties());
     }
 
     /**
@@ -150,6 +160,9 @@ public class BaseBlock extends Block implements TileEntityBlock {
             throw new IllegalArgumentException("Can't have a block ID below 0");
         }
 
+        if (this.id != id) {
+            stateProperties = Collections.emptyMap();
+        }
         this.id = (short) id;
     }
 
@@ -200,6 +213,29 @@ public class BaseBlock extends Block implements TileEntityBlock {
     @Override
     public void setData(int data) {
         internalSetData(data);
+    }
+
+    /**
+     * Get the named state properties carried by this block.
+     *
+     * @return an immutable map of property names to values
+     */
+    public Map<String, String> getStateProperties() {
+        return stateProperties;
+    }
+
+    /**
+     * Set the named state properties carried by this block.
+     *
+     * @param stateProperties property names and values
+     */
+    public void setStateProperties(Map<String, String> stateProperties) {
+        if (stateProperties == null || stateProperties.isEmpty()) {
+            this.stateProperties = Collections.emptyMap();
+        } else {
+            Map<String, String> copy = Collections.unmodifiableMap(new LinkedHashMap<String, String>(stateProperties));
+            this.stateProperties = STATE_PROPERTIES_INTERNER.intern(copy);
+        }
     }
 
     /**
@@ -360,7 +396,8 @@ public class BaseBlock extends Block implements TileEntityBlock {
 
         final BaseBlock otherBlock = (BaseBlock) o;
 
-        return getType() == otherBlock.getType() && getData() == otherBlock.getData();
+        return getType() == otherBlock.getType() && getData() == otherBlock.getData()
+                && getStateProperties().equals(otherBlock.getStateProperties());
 
     }
 
@@ -371,7 +408,15 @@ public class BaseBlock extends Block implements TileEntityBlock {
      * @return true if equal
      */
     public boolean equalsFuzzy(BaseBlock o) {
-        return (getType() == o.getType()) && (getData() == o.getData() || getData() == -1 || o.getData() == -1);
+        if (getType() != o.getType() || !(getData() == o.getData() || getData() == -1 || o.getData() == -1)) {
+            return false;
+        }
+        for (Map.Entry<String, String> property : getStateProperties().entrySet()) {
+            if (!Objects.equals(property.getValue(), o.getStateProperties().get(property.getKey()))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -399,12 +444,13 @@ public class BaseBlock extends Block implements TileEntityBlock {
     public int hashCode() {
         int ret = getId() << 3;
         if (getData() != (byte) -1) ret |= getData();
+        if (!getStateProperties().isEmpty()) ret = 31 * ret + getStateProperties().hashCode();
         return ret;
     }
 
     @Override
     public String toString() {
-        return "Block{ID:" + getId() + ", Data: " + getData() + "}";
+        return "Block{ID:" + getId() + ", Data: " + getData() + ", States: " + getStateProperties() + "}";
     }
 
 }

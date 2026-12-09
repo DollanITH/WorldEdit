@@ -44,6 +44,7 @@ class ParametricCallable implements CommandCallable {
     private final Set<Character> legacyFlags = new HashSet<Character>();
     private final SimpleDescription description = new SimpleDescription();
     private final CommandPermissions commandPermissions;
+    private final String usage;
 
     /**
      * Create a new instance.
@@ -58,6 +59,7 @@ class ParametricCallable implements CommandCallable {
         this.builder = builder;
         this.object = object;
         this.method = method;
+        this.usage = definition.usage();
         
         Annotation[][] annotations = method.getParameterAnnotations();
         String[] names = builder.getParanamer().lookupParameterNames(method, false);
@@ -254,7 +256,151 @@ class ParametricCallable implements CommandCallable {
 
     @Override
     public List<String> getSuggestions(String arguments, CommandLocals locals) throws CommandException {
+        List<String> suggestions = new ArrayList<String>();
+        CommandContext context;
+        try {
+            context = new CommandContext(CommandContext.split("_ " + arguments), valueFlags, true, locals);
+        } catch (CommandException e) {
+            return getDefaultSuggestions(arguments, locals);
+        }
+
+        SuggestionContext suggestionContext = context.getSuggestionContext();
+        if (suggestionContext.forFlag()) {
+            Character flag = suggestionContext.getFlag();
+            for (ParameterData parameter : parameters) {
+                if (parameter.isValueFlag() && flag.equals(parameter.getFlag())) {
+                    addSuggestions(suggestions, parameter.getBinding().getSuggestions(
+                            parameter, context.getFlag(flag, ""), locals));
+                    break;
+                }
+            }
+            return suggestions.isEmpty() ? getDefaultSuggestions(arguments, locals) : suggestions;
+        }
+
+        int argumentIndex;
+        String prefix;
+        if (suggestionContext.forLastValue() && context.argsLength() > 0) {
+            argumentIndex = context.argsLength() - 1;
+            prefix = context.getString(argumentIndex);
+        } else {
+            argumentIndex = context.argsLength();
+            prefix = "";
+        }
+
+        ParameterData parameter = getParameterForArgument(context, argumentIndex);
+        if (parameter != null) {
+            addSuggestions(suggestions, parameter.getBinding().getSuggestions(parameter, prefix, locals));
+        }
+
+        if (hasCommandContextParameter() && parameter == null) {
+            addSuggestions(suggestions, getUsageBlockSuggestions(argumentIndex, prefix, locals));
+        }
+        return suggestions.isEmpty() ? getDefaultSuggestions(arguments, locals) : suggestions;
+    }
+
+    private List<String> getDefaultSuggestions(String arguments, CommandLocals locals) throws CommandException {
         return builder.getDefaultCompleter().getSuggestions(arguments, locals);
+    }
+
+    private ParameterData getParameterForArgument(CommandContext context, int argumentIndex) {
+        ContextArgumentStack scoped = new ContextArgumentStack(context);
+        for (int i = 0; i < parameters.length; i++) {
+            ParameterData parameter = parameters[i];
+            if (parameter.getFlag() != null
+                    || parameter.getBinding().getBehavior(parameter) == BindingBehavior.PROVIDES) {
+                continue;
+            }
+
+            int start = scoped.position();
+            if (!mayConsumeArgumentForSuggestions(i, context, scoped)) {
+                continue;
+            }
+
+            int consumed = parameter.getConsumedCount();
+            if (consumed < 0) {
+                return argumentIndex == start ? parameter : null;
+            }
+            if (argumentIndex >= start && argumentIndex < start + consumed) {
+                return parameter;
+            }
+
+            for (int j = 0; j < consumed; j++) {
+                try {
+                    scoped.next();
+                } catch (ParameterException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean mayConsumeArgumentForSuggestions(int index, CommandContext context,
+                                                       ContextArgumentStack scoped) {
+        ParameterData parameter = parameters[index];
+        if (!parameter.isOptional()) {
+            return true;
+        }
+
+        int numberFree = context.argsLength() - scoped.position();
+        if (context.getSuggestionContext().forHangingValue()) {
+            // The current, empty argument is not included in argsLength yet.
+            numberFree++;
+        }
+        for (int i = index; i < parameters.length; i++) {
+            ParameterData later = parameters[i];
+            if (later.getFlag() == null
+                    && later.getBinding().getBehavior(later) != BindingBehavior.PROVIDES
+                    && !later.isOptional()) {
+                numberFree -= later.getConsumedCount();
+            }
+        }
+        return numberFree >= 1;
+    }
+
+    private boolean hasCommandContextParameter() {
+        for (ParameterData parameter : parameters) {
+            if (parameter.getType() == CommandContext.class) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private List<String> getUsageBlockSuggestions(int argumentIndex, String prefix, CommandLocals locals) {
+        if (usage.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("<([^>]+)>").matcher(usage);
+        int currentIndex = 0;
+        while (matcher.find()) {
+            String argumentName = matcher.group(1).trim().toLowerCase(Locale.ROOT);
+            if (currentIndex == argumentIndex && isBlockArgument(argumentName)) {
+                Binding binding = builder.getBindings().get(com.sk89q.worldedit.function.pattern.Pattern.class);
+                if (binding == null) {
+                    return Collections.emptyList();
+                }
+                ParameterData blockParameter = new ParameterData();
+                blockParameter.setType(com.sk89q.worldedit.function.pattern.Pattern.class);
+                return binding.getSuggestions(blockParameter, prefix, locals);
+            }
+            currentIndex++;
+        }
+        return Collections.emptyList();
+    }
+
+    private static boolean isBlockArgument(String argumentName) {
+        return argumentName.contains("block") || argumentName.equals("pattern")
+                || argumentName.equals("material") || argumentName.endsWith("-id");
+    }
+
+    private static void addSuggestions(List<String> destination, List<String> source) {
+        for (String suggestion : source) {
+            if (!destination.contains(suggestion)) {
+                destination.add(suggestion);
+            }
+        }
     }
 
     /**

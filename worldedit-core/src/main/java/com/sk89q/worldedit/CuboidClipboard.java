@@ -661,6 +661,7 @@ public class CuboidClipboard {
 
                     // Strip the block from metadata that is not part of our key
                     final BaseBlock bareBlock = new BaseBlock(block.getId(), block.getData());
+                    bareBlock.setStateProperties(block.getStateProperties());
 
                     if (map.containsKey(bareBlock)) {
                         map.get(bareBlock).increment();

@@ -23,6 +23,8 @@ import com.sk89q.jnbt.CompoundTag;
 import com.sk89q.worldedit.Vector;
 import com.sk89q.worldedit.extent.Extent;
 
+import java.util.Map;
+
 import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
@@ -73,6 +75,20 @@ public class LazyBlock extends BaseBlock {
         this.position = position;
     }
 
+    /**
+     * Create a lazy block with already-read state properties.
+     *
+     * @param type the block type
+     * @param data the data value
+     * @param extent the source extent
+     * @param position the source position
+     * @param stateProperties the block state properties
+     */
+    public LazyBlock(int type, int data, Extent extent, Vector position, Map<String, String> stateProperties) {
+        this(type, data, extent, position);
+        super.setStateProperties(stateProperties);
+    }
+
     @Override
     public void setId(int id) {
         throw new UnsupportedOperationException("This object is immutable");
@@ -90,6 +106,11 @@ public class LazyBlock extends BaseBlock {
             super.setNbtData(loadedBlock.getNbtData());
         }
         return super.getNbtData();
+    }
+
+    @Override
+    public void setStateProperties(Map<String, String> stateProperties) {
+        throw new UnsupportedOperationException("This object is immutable");
     }
 
     @Override

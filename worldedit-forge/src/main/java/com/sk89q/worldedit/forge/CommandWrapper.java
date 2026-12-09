@@ -19,16 +19,22 @@
 
 package com.sk89q.worldedit.forge;
 
+import com.sk89q.worldedit.WorldEdit;
+import com.sk89q.worldedit.event.platform.CommandSuggestionEvent;
+import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.util.command.CommandMapping;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommand;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.math.BlockPos;
 
 public class CommandWrapper extends CommandBase {
     private CommandMapping command;
@@ -49,6 +55,30 @@ public class CommandWrapper extends CommandBase {
 
     @Override
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
+    }
+
+    @Override
+    public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args,
+                                          @Nullable BlockPos targetPos) {
+        if (!(sender instanceof EntityPlayerMP)) {
+            return Collections.emptyList();
+        }
+
+        StringBuilder input = new StringBuilder(command.getPrimaryAlias());
+        if (args.length > 0) {
+            input.append(' ');
+            for (int i = 0; i < args.length; i++) {
+                if (i > 0) {
+                    input.append(' ');
+                }
+                input.append(args[i]);
+            }
+        }
+
+        Actor actor = ForgeWorldEdit.inst.wrap((EntityPlayerMP) sender);
+        CommandSuggestionEvent event = new CommandSuggestionEvent(actor, input.toString());
+        WorldEdit.getInstance().getEventBus().post(event);
+        return event.getSuggestions();
     }
 
     @Override

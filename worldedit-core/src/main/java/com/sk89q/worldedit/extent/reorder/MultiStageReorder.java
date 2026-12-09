@@ -96,18 +96,21 @@ public class MultiStageReorder extends AbstractDelegateExtent implements Reorder
         if (BlockType.shouldPlaceLast(block.getType())) {
             // Place torches, etc. last
             stage2.put(location.toBlockVector(), block);
-            return !(lazyBlock.getType() == block.getType() && lazyBlock.getData() == block.getData());
+            return !(lazyBlock.getType() == block.getType() && lazyBlock.getData() == block.getData()
+                    && lazyBlock.getStateProperties().equals(block.getStateProperties()));
         } else if (BlockType.shouldPlaceFinal(block.getType())) {
             // Place signs, reed, etc even later
             stage3.put(location.toBlockVector(), block);
-            return !(lazyBlock.getType() == block.getType() && lazyBlock.getData() == block.getData());
+            return !(lazyBlock.getType() == block.getType() && lazyBlock.getData() == block.getData()
+                    && lazyBlock.getStateProperties().equals(block.getStateProperties()));
         } else if (BlockType.shouldPlaceLast(lazyBlock.getType())) {
             // Destroy torches, etc. first
             super.setBlock(location, new BaseBlock(BlockID.AIR));
             return super.setBlock(location, block);
         } else {
             stage1.put(location.toBlockVector(), block);
-            return !(lazyBlock.getType() == block.getType() && lazyBlock.getData() == block.getData());
+            return !(lazyBlock.getType() == block.getType() && lazyBlock.getData() == block.getData()
+                    && lazyBlock.getStateProperties().equals(block.getStateProperties()));
         }
     }
 

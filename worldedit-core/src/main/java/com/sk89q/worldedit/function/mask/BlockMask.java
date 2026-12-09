@@ -95,7 +95,17 @@ public class BlockMask extends AbstractExtentMask {
     @Override
     public boolean test(Vector vector) {
         BaseBlock block = getExtent().getBlock(vector);
-        return blocks.contains(block) || blocks.contains(new BaseBlock(block.getType(), -1));
+        if (blocks.contains(block)
+                || blocks.contains(new BaseBlock(block.getType(), block.getData()))
+                || blocks.contains(new BaseBlock(block.getType(), -1))) {
+            return true;
+        }
+        for (BaseBlock candidate : blocks) {
+            if (!candidate.getStateProperties().isEmpty() && candidate.equalsFuzzy(block)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Nullable

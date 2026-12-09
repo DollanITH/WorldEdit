@@ -20,6 +20,7 @@
 package com.sk89q.worldedit.util.command.parametric;
 
 import com.sk89q.minecraft.util.commands.CommandException;
+import com.sk89q.minecraft.util.commands.CommandLocals;
 import com.sk89q.worldedit.util.command.binding.PrimitiveBindings;
 import com.sk89q.worldedit.util.command.binding.StandardBindings;
 
@@ -89,5 +90,19 @@ public interface Binding {
      * @return a list of suggestions
      */
     List<String> getSuggestions(ParameterData parameter, String prefix);
+
+    /**
+     * Get suggestions for a parameter with access to the current command locals.
+     *
+     * <p>Existing bindings remain compatible and may ignore the locals.</p>
+     *
+     * @param parameter information about the parameter
+     * @param prefix what the user has typed so far (may be an empty string)
+     * @param locals the current command locals
+     * @return a list of suggestions
+     */
+    default List<String> getSuggestions(ParameterData parameter, String prefix, CommandLocals locals) {
+        return getSuggestions(parameter, prefix);
+    }
 
 }

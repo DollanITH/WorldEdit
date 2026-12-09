@@ -104,7 +104,9 @@ public class ExtentBlockCopy implements RegionFunction {
 
                         builder.putByte("Rot", (byte) MCDirections.toRotation(newDirection));
 
-                        return new BaseBlock(state.getId(), state.getData(), builder.build());
+                        BaseBlock transformed = new BaseBlock(state);
+                        transformed.setNbtData(builder.build());
+                        return transformed;
                     }
                 }
             }

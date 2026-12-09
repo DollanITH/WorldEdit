@@ -34,7 +34,7 @@ class SingleBlockPatternParser extends InputParser<Pattern> {
 
     @Override
     public Pattern parseFromInput(String input, ParserContext context) throws InputParseException {
-        String[] items = input.split(",");
+        String[] items = BlockFactory.splitListInput(input);
 
         if (items.length == 1) {
             return new BlockPattern(worldEdit.getBlockFactory().parseFromInput(items[0], context));

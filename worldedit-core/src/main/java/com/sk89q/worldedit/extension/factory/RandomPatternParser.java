@@ -39,7 +39,7 @@ class RandomPatternParser extends InputParser<Pattern> {
         BlockFactory blockRegistry = worldEdit.getBlockFactory();
         RandomPattern randomPattern = new RandomPattern();
 
-        for (String token : input.split(",")) {
+        for (String token : BlockFactory.splitListInput(input)) {
             BaseBlock block;
 
             double chance;

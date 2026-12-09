@@ -36,6 +36,12 @@ import com.sk89q.worldedit.util.TreeGenerator;
 import com.sk89q.worldedit.util.TreeGenerator.TreeType;
 import com.sk89q.worldedit.world.registry.WorldData;
 
+import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 /**
  * Represents a world (dimension).
  */
@@ -69,6 +75,49 @@ public interface World extends Extent {
      * @return true if the block ID is a valid one
      */
     boolean isValidBlockType(int id);
+
+    /**
+     * Get block ID suggestions matching the given input prefix.
+     *
+     * @param prefix the input prefix
+     * @return matching block IDs, or an empty list when this platform cannot provide them
+     */
+    default List<String> getBlockIdSuggestions(String prefix) {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Get block state suggestions for a partially entered block state string.
+     *
+     * @param input the partial block state input
+     * @return matching block state inputs, or an empty list when this platform cannot provide them
+     */
+    default List<String> getBlockStateSuggestions(String input) {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Get the allowed values for each listed state property of a block.
+     *
+     * @param id the numeric block ID
+     * @return a property schema, or null when this platform cannot provide one
+     */
+    @Nullable
+    default Map<String, Set<String>> getBlockStatePropertyValues(int id) {
+        return null;
+    }
+
+    /**
+     * Get the state values represented by a legacy metadata value.
+     *
+     * @param id the numeric block ID
+     * @param data the legacy metadata value
+     * @return the base state properties, or null when this platform cannot provide them
+     */
+    @Nullable
+    default Map<String, String> getBlockStateProperties(int id, int data) {
+        return null;
+    }
 
     /**
      * Checks whether the given block ID uses data values for differentiating

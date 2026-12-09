@@ -31,6 +31,10 @@ import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.internal.registry.InputParser;
 import com.sk89q.worldedit.world.World;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
 /**
  * Parses block input strings.
  */
@@ -57,29 +61,104 @@ class DefaultBlockParser extends InputParser<BaseBlock> {
     @Override
     public BaseBlock parseFromInput(String input, ParserContext context)
             throws InputParseException {
-        // TODO: Rewrite this entire method to use BaseBlocks and ignore
-        // BlockType, as well as to properly handle mod:name IDs
-
-        String originalInput = input;
-        input = input.replace("_", " ");
-        input = input.replace(";", "|");
+        Map<String, String> stateProperties = parseStateProperties(input);
+        String originalInput = removeStateProperties(input);
+        String normalizedInput = originalInput.replace("_", " ").replace(";", "|");
+        BaseBlock block;
         Exception suppressed = null;
         try {
-            BaseBlock modified = parseLogic(input, context);
-            if (modified != null) {
-                return modified;
+            block = parseLogic(normalizedInput, context);
+            if (block == null) {
+                return null;
             }
         } catch (Exception e) {
             suppressed = e;
-        }
-        try {
-            return parseLogic(originalInput, context);
-        } catch (Exception e) {
-            if (suppressed != null) {
-                e.addSuppressed(suppressed);
+            try {
+                block = parseLogic(originalInput, context);
+            } catch (Exception fallback) {
+                if (suppressed != null) {
+                    fallback.addSuppressed(suppressed);
+                }
+                throw fallback;
             }
-            throw e;
         }
+
+        if (!stateProperties.isEmpty() || block.getStateProperties().isEmpty()) {
+            applyStateProperties(block, stateProperties, context);
+        }
+        return block;
+    }
+
+    private static Map<String, String> parseStateProperties(String input) throws InputParseException {
+        int open = input.indexOf('[');
+        int close = input.indexOf(']');
+        if (open < 0) {
+            if (close >= 0) {
+                throw new NoMatchException("Invalid block state syntax: missing '['");
+            }
+            return new LinkedHashMap<String, String>();
+        }
+        if (close != input.length() - 1 || close < open || input.indexOf('[', open + 1) >= 0) {
+            throw new NoMatchException("Invalid block state syntax: expected one trailing '[property=value,...]' list");
+        }
+
+        String propertyList = input.substring(open + 1, close).trim();
+        if (propertyList.isEmpty()) {
+            throw new NoMatchException("Block state property list cannot be empty");
+        }
+
+        Map<String, String> properties = new LinkedHashMap<String, String>();
+        for (String property : propertyList.split(",", -1)) {
+            String entry = property.trim();
+            int equals = entry.indexOf('=');
+            if (equals <= 0 || equals != entry.lastIndexOf('=') || equals == entry.length() - 1) {
+                throw new NoMatchException("Invalid block state property '" + entry + "'; expected name=value");
+            }
+            String name = entry.substring(0, equals).trim();
+            String value = entry.substring(equals + 1).trim();
+            if (name.isEmpty() || value.isEmpty()) {
+                throw new NoMatchException("Invalid block state property '" + entry + "'; expected name=value");
+            }
+            if (properties.put(name, value) != null) {
+                throw new NoMatchException("Duplicate block state property '" + name + "'");
+            }
+        }
+        return properties;
+    }
+
+    private static String removeStateProperties(String input) {
+        int open = input.indexOf('[');
+        return open < 0 ? input : input.substring(0, open);
+    }
+
+    private static void applyStateProperties(BaseBlock block, Map<String, String> requested, ParserContext context)
+            throws InputParseException {
+        World world = context.getWorld();
+        Map<String, String> properties = requested;
+        if (world != null) {
+            Map<String, Set<String>> validValues = world.getBlockStatePropertyValues(block.getId());
+            if (validValues != null) {
+                for (Map.Entry<String, String> entry : requested.entrySet()) {
+                    Set<String> values = validValues.get(entry.getKey());
+                    if (values == null) {
+                        throw new NoMatchException("Unknown state property '" + entry.getKey()
+                                + "' for block " + block.getId());
+                    }
+                    if (!values.contains(entry.getValue())) {
+                        throw new NoMatchException("Invalid value '" + entry.getValue() + "' for state property '"
+                                + entry.getKey() + "' on block " + block.getId());
+                    }
+                }
+            }
+            if (!context.isPreferringWildcard()) {
+                Map<String, String> baseProperties = world.getBlockStateProperties(block.getId(), block.getData());
+                if (baseProperties != null) {
+                    properties = new LinkedHashMap<String, String>(baseProperties);
+                    properties.putAll(requested);
+                }
+            }
+        }
+        block.setStateProperties(properties);
     }
 
     private BaseBlock parseLogic(String input, ParserContext context)

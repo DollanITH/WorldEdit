@@ -32,6 +32,10 @@ import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.extent.Extent;
 import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.util.command.argument.CommandArgs;
+import com.sk89q.worldedit.util.command.argument.MissingArgumentException;
+
+import java.util.Collections;
+import java.util.List;
 import com.sk89q.worldedit.world.World;
 
 public class PatternParser extends SimpleCommand<Pattern> {
@@ -39,7 +43,24 @@ public class PatternParser extends SimpleCommand<Pattern> {
     private final StringParser stringParser;
 
     public PatternParser(String name) {
-        stringParser = addParameter(new StringParser(name, "The pattern"));
+        stringParser = addParameter(new StringParser(name, "The pattern") {
+            @Override
+            public List<String> getSuggestions(CommandArgs args, CommandLocals locals) throws MissingArgumentException {
+                String prefix = args.next();
+                Actor actor = locals.get(Actor.class);
+                if (actor instanceof Entity) {
+                    Extent extent = ((Entity) actor).getExtent();
+                    if (extent instanceof World) {
+                        World world = (World) extent;
+                        return prefix.indexOf('[') >= 0
+                                ? world.getBlockStateSuggestions(prefix)
+                                : prefix.indexOf(']') >= 0 ? Collections.<String>emptyList()
+                                : world.getBlockIdSuggestions(prefix);
+                    }
+                }
+                return Collections.emptyList();
+            }
+        });
     }
 
     @Override

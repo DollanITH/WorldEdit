@@ -181,6 +181,7 @@ public class ForgeWorld extends AbstractWorld {
         IBlockState old = chunk.getBlockState(pos);
         @SuppressWarnings("deprecation")
         IBlockState newState = Block.getBlockById(block.getId()).getStateFromMeta(block.getData());
+        newState = ForgeAdapter.applyStateProperties(newState, block.getStateProperties());
         IBlockState successState = chunk.setBlockState(pos, newState);
         boolean successful = successState != null || old == newState;
 
@@ -383,17 +384,151 @@ public class ForgeWorld extends AbstractWorld {
     }
 
     @Override
+    public List<String> getBlockIdSuggestions(String prefix) {
+        String normalizedPrefix = prefix.toLowerCase(Locale.ROOT);
+        Set<String> suggestions = new TreeSet<String>();
+        for (ResourceLocation key : Block.REGISTRY.getKeys()) {
+            String id = key.toString();
+            int separator = id.indexOf(':');
+            String path = separator >= 0 ? id.substring(separator + 1) : id;
+            if (id.startsWith(normalizedPrefix)
+                    || (id.startsWith("minecraft:") && path.startsWith(normalizedPrefix))) {
+                suggestions.add(id.startsWith("minecraft:") && !normalizedPrefix.contains(":") ? path : id);
+            }
+        }
+        return new ArrayList<String>(suggestions);
+    }
+
+    @Override
+    public List<String> getBlockStateSuggestions(String input) {
+        int open = input.indexOf('[');
+        if (open < 0 || input.indexOf('[', open + 1) >= 0) {
+            return Collections.emptyList();
+        }
+
+        String blockInput = input.substring(0, open);
+        if (blockInput.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        String blockTypeInput = blockInput;
+        int lastColon = blockInput.lastIndexOf(':');
+        if (lastColon > 0) {
+            try {
+                Integer.parseInt(blockInput.substring(lastColon + 1));
+                blockTypeInput = blockInput.substring(0, lastColon);
+            } catch (NumberFormatException ignored) {
+                // A namespace separator is part of the block ID.
+            }
+        }
+        Block block;
+        Integer numericId = null;
+        try {
+            numericId = Integer.parseInt(blockTypeInput);
+            block = Block.getBlockById(numericId);
+        } catch (NumberFormatException e) {
+            block = Block.getBlockFromName(blockTypeInput);
+        }
+        if (block == null) {
+            return Collections.emptyList();
+        }
+        if (numericId != null) {
+            if (Block.getIdFromBlock(block) != numericId) {
+                return Collections.emptyList();
+            }
+        } else {
+            ResourceLocation key = Block.REGISTRY.getNameForObject(block);
+            String normalizedBlockInput = blockTypeInput.indexOf(':') < 0 ? "minecraft:" + blockTypeInput : blockTypeInput;
+            if (key == null || !key.toString().equalsIgnoreCase(normalizedBlockInput)) {
+                return Collections.emptyList();
+            }
+        }
+
+        Map<String, Set<String>> properties = ForgeAdapter.getStatePropertyValues(block.getDefaultState());
+        String propertyInput = input.substring(open + 1);
+        int lastComma = propertyInput.lastIndexOf(',');
+        String completedProperties = lastComma < 0 ? "" : propertyInput.substring(0, lastComma + 1);
+        String current = propertyInput.substring(lastComma + 1).trim();
+        String normalizedCurrent = current.toLowerCase(Locale.ROOT);
+        Set<String> usedProperties = new HashSet<String>();
+        if (lastComma >= 0) {
+            for (String previous : propertyInput.substring(0, lastComma).split(",")) {
+                int equals = previous.indexOf('=');
+                if (equals > 0) {
+                    usedProperties.add(previous.substring(0, equals).trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        String suggestionPrefix = input.substring(0, open + 1) + completedProperties;
+        Set<String> suggestions = new TreeSet<String>();
+        int equals = current.indexOf('=');
+        if (equals >= 0) {
+            if (equals != current.lastIndexOf('=')) {
+                return Collections.emptyList();
+            }
+            String propertyPrefix = current.substring(0, equals).trim().toLowerCase(Locale.ROOT);
+            String propertyName = null;
+            for (String candidate : properties.keySet()) {
+                if (candidate.equalsIgnoreCase(propertyPrefix)) {
+                    propertyName = candidate;
+                    break;
+                }
+            }
+            String valuePrefix = current.substring(equals + 1).trim().toLowerCase(Locale.ROOT);
+            if (propertyName == null) {
+                return Collections.emptyList();
+            }
+            Set<String> values = properties.get(propertyName);
+            for (String value : values) {
+                if (value.startsWith(valuePrefix)) {
+                    suggestions.add(suggestionPrefix + propertyName + "=" + value + "]");
+                    suggestions.add(suggestionPrefix + propertyName + "=" + value + ",");
+                }
+            }
+        } else {
+            for (String propertyName : properties.keySet()) {
+                if (!usedProperties.contains(propertyName.toLowerCase(Locale.ROOT))
+                        && propertyName.startsWith(normalizedCurrent)) {
+                    suggestions.add(suggestionPrefix + propertyName + "=");
+                }
+            }
+        }
+        return new ArrayList<String>(suggestions);
+    }
+
+    @Override
+    public Map<String, Set<String>> getBlockStatePropertyValues(int id) {
+        Block block = Block.getBlockById(id);
+        if (Block.getIdFromBlock(block) != id) {
+            return Collections.emptyMap();
+        }
+        return ForgeAdapter.getStatePropertyValues(block.getDefaultState());
+    }
+
+    @Override
+    public Map<String, String> getBlockStateProperties(int id, int data) {
+        Block block = Block.getBlockById(id);
+        if (Block.getIdFromBlock(block) != id) {
+            return Collections.emptyMap();
+        }
+        return ForgeAdapter.getStateProperties(block.getStateFromMeta(Math.max(0, data)));
+    }
+
+    @Override
     public BaseBlock getBlock(Vector position) {
         World world = getWorld();
         BlockPos pos = new BlockPos(position.getBlockX(), position.getBlockY(), position.getBlockZ());
         IBlockState state = world.getBlockState(pos);
         TileEntity tile = getWorld().getTileEntity(pos);
 
+        BaseBlock block;
         if (tile != null) {
-            return new TileEntityBaseBlock(Block.getIdFromBlock(state.getBlock()), state.getBlock().getMetaFromState(state), tile);
+            block = new TileEntityBaseBlock(Block.getIdFromBlock(state.getBlock()), state.getBlock().getMetaFromState(state), tile);
         } else {
-            return new BaseBlock(Block.getIdFromBlock(state.getBlock()), state.getBlock().getMetaFromState(state));
+            block = new BaseBlock(Block.getIdFromBlock(state.getBlock()), state.getBlock().getMetaFromState(state));
         }
+        block.setStateProperties(ForgeAdapter.getStateProperties(state));
+        return block;
     }
 
     @Override
@@ -401,7 +536,7 @@ public class ForgeWorld extends AbstractWorld {
         World world = getWorld();
         BlockPos pos = new BlockPos(position.getBlockX(), position.getBlockY(), position.getBlockZ());
         IBlockState state = world.getBlockState(pos);
-        return new LazyBlock(Block.getIdFromBlock(state.getBlock()), state.getBlock().getMetaFromState(state), this, position);
+        return new LazyBlock(Block.getIdFromBlock(state.getBlock()), state.getBlock().getMetaFromState(state), this, position, ForgeAdapter.getStateProperties(state));
     }
 
     @Override

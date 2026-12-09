@@ -19,6 +19,7 @@
 
 package com.sk89q.worldedit.internal.command;
 
+import com.sk89q.minecraft.util.commands.CommandLocals;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.IncompleteRegionException;
 import com.sk89q.worldedit.LocalSession;
@@ -44,6 +45,7 @@ import com.sk89q.worldedit.util.command.parametric.ArgumentStack;
 import com.sk89q.worldedit.util.command.parametric.BindingBehavior;
 import com.sk89q.worldedit.util.command.parametric.BindingHelper;
 import com.sk89q.worldedit.util.command.parametric.BindingMatch;
+import com.sk89q.worldedit.util.command.parametric.ParameterData;
 import com.sk89q.worldedit.util.command.parametric.ParameterException;
 import com.sk89q.worldedit.world.World;
 import com.sk89q.worldedit.world.biome.BaseBiome;
@@ -51,6 +53,7 @@ import com.sk89q.worldedit.world.biome.Biomes;
 import com.sk89q.worldedit.world.registry.BiomeRegistry;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -67,6 +70,28 @@ public class WorldEditBinding extends BindingHelper {
      */
     public WorldEditBinding(WorldEdit worldEdit) {
         this.worldEdit = worldEdit;
+    }
+
+    @Override
+    public List<String> getSuggestions(ParameterData parameter, String prefix, CommandLocals locals) {
+        if (parameter.getType() == BaseBlock.class || parameter.getType() == Pattern.class
+                || parameter.getType() == Mask.class) {
+            Actor actor = locals.get(Actor.class);
+            if (actor instanceof Entity) {
+                Extent extent = ((Entity) actor).getExtent();
+                if (extent instanceof World) {
+                    World world = (World) extent;
+                    if (prefix.indexOf('[') >= 0) {
+                        return world.getBlockStateSuggestions(prefix);
+                    }
+                    if (prefix.indexOf(']') >= 0) {
+                        return Collections.emptyList();
+                    }
+                    return world.getBlockIdSuggestions(prefix);
+                }
+            }
+        }
+        return super.getSuggestions(parameter, prefix);
     }
 
     /**

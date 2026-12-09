@@ -25,7 +25,9 @@ import com.sk89q.worldedit.extension.input.ParserContext;
 import com.sk89q.worldedit.extension.input.InputParseException;
 import com.sk89q.worldedit.internal.registry.AbstractFactory;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -58,10 +60,31 @@ public class BlockFactory extends AbstractFactory<BaseBlock> {
      */
     public Set<BaseBlock> parseFromListInput(String input, ParserContext context) throws InputParseException {
         Set<BaseBlock> blocks = new HashSet<BaseBlock>();
-        for (String token : input.split(",")) {
+        for (String token : splitListInput(input)) {
             blocks.add(parseFromInput(token, context));
         }
         return blocks;
+    }
+
+    static String[] splitListInput(String input) {
+        List<String> tokens = new ArrayList<String>();
+        int start = 0;
+        int bracketDepth = 0;
+        for (int i = 0; i < input.length(); i++) {
+            char character = input.charAt(i);
+            if (character == '[') {
+                bracketDepth++;
+            } else if (character == ']' && bracketDepth > 0) {
+                bracketDepth--;
+            } else if (character == ',' && bracketDepth == 0) {
+                tokens.add(input.substring(start, i));
+                start = i + 1;
+            }
+        }
+        if (start < input.length() || tokens.isEmpty()) {
+            tokens.add(input.substring(start));
+        }
+        return tokens.toArray(new String[tokens.size()]);
     }
 
 }
