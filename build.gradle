@@ -14,14 +14,17 @@ println """
 
 buildscript {
     repositories {
-        mavenLocal()
+        // 国内镜像优先，避免 mavenCentral 单连接过慢
+        maven { url = "https://maven.aliyun.com/repository/public" }
+        maven { url = "https://maven.aliyun.com/repository/gradle-plugin" }
         mavenCentral()
         maven { url = "https://oss.sonatype.org/content/repositories/snapshots/" }
-        //maven { url 'https://jitpack.io' }
         maven { url = "https://repo.codemc.org/repository/maven-public" }
-        maven { url "https://repo.minebench.de/" }
-        maven { url "https://github.com/mohist-community/maven/raw/master" }
         maven { url = "https://plugins.gradle.org/m2/" }
+        // Forge 镜像放最后：只兜底 forge 相关构件
+        maven { url = "https://bmclapi2.bangbang93.com/maven/" }
+        maven { url = "https://maven.minecraftforge.net/" }
+        mavenLocal()
     }
 
     configurations.all {
@@ -68,31 +71,24 @@ subprojects {
     targetCompatibility = 1.8
 
     repositories {
-        //maven { url "http://maven.sk89q.com/repo/" }
-        maven { url = "https://plugins.gradle.org/m2/" }
-        maven {url "https://mvnrepository.com/artifact/"}
+        // 已被删除/失效的仓库（repo.dmulloy2.net、ci.athion.net、ci.frostcast.net、
+        // store.ttyh.ru、maven.elmakers.com、ci.ender.zone、mvnrepository.com/artifact）
+        // 会让每次依赖解析都白等超时，这里统一剔除。
+        maven { url = "https://maven.aliyun.com/repository/public" }
         mavenCentral()
-        maven {url "http://repo.dmulloy2.net/content/groups/public/"}
-        //maven {url "https://repo.destroystokyo.com/repository/maven-public//"}
-        maven {url "https://repo.enginehub.org/libs-release/"}
-        maven {
-            name = "aikar"
-            url = "https://repo.aikar.co/content/groups/aikar/"
-        }
-        maven {url "https://ci.athion.net/plugin/repository/tools/"}
+        // Forge / MCP 镜像：官方站点在本机被限速到 KB/s 级，必须排在官方与聚合代理之前
+        maven { url = "https://bmclapi2.bangbang93.com/maven/" }
+        // 本地仓库提前：用于放官方站点缺失 pom 的 MCP 映射包（见 ~/.m2/repository/de/oceanlabs）
         mavenLocal()
-        maven {url "https://hub.spigotmc.org/nexus/content/groups/public/"}
-        maven {url "https://maven.enginehub.org/repo/"}
-        maven {url "https://repo.maven.apache.org/maven2"}
-        maven {url "http://ci.frostcast.net/plugin/repository/everything"}
-        maven {url "http://repo.spongepowered.org/maven"}
-        maven {url "https://hub.spigotmc.org/nexus/content/repositories/snapshots"}
-        maven {url "https://repo.inventivetalent.org/content/groups/public/"}
-        maven {url "https://store.ttyh.ru/libraries/"}
-        maven {url "https://repo.dmulloy2.net/nexus/repository/public/"}
-        maven {url "http://maven.elmakers.com/repository/"}
-        maven {url "https://ci.ender.zone/plugin/repository/everything/"}
-        maven { url "https://jitpack.io" }
+        // enginehub 仓库本机经常整连接挂起（Read timed out）会导致整次解析失败，
+        // 其构件（jchronic / jlibnoise）已缓存或安装到本地仓库，这里不再远程查询。
+        maven { url = "https://repo.spongepowered.org/maven" }
+        maven { url = "https://hub.spigotmc.org/nexus/content/groups/public/" }
+        maven { url = "https://hub.spigotmc.org/nexus/content/repositories/snapshots" }
+        maven { url = "https://plugins.gradle.org/m2/" }
+        maven { url = "https://jitpack.io" }
+        maven { url = "https://libraries.minecraft.net" }
+        maven { url = "https://maven.minecraftforge.net/" }
     }
 
     if (JavaVersion.current().isJava8Compatible()) {

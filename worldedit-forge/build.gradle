@@ -1,19 +1,15 @@
 buildscript {
     repositories {
+        maven { url = "https://maven.aliyun.com/repository/public" }
+        maven { url = "https://maven.aliyun.com/repository/gradle-plugin" }
         mavenCentral()
-        maven { url = "https://files.minecraftforge.net/maven" }
+        maven { url = "https://plugins.gradle.org/m2/" }
         maven { url = "https://oss.sonatype.org/content/repositories/snapshots/" }
-        maven {
-            name = "jcenter"
-            url = "https://lss233.com/artifactory/jcenter"
-        }
-        maven {
-            name = "forge"
-            url = "https://lss233.com/artifactory/minecraft"
-        }
-        maven {
-            url = "http://lss233.littleservice.cn/repositories/minecraft"
-        }
+        // Forge 镜像：官方站点在本机被限速，放最后兜底 ForgeGradle 等构件
+        maven { url = "https://bmclapi2.bangbang93.com/maven/" }
+        maven { url = "https://maven.minecraftforge.net/" }
+        maven { url = "https://files.minecraftforge.net/maven" }
+        mavenLocal()
     }
 
     dependencies {
@@ -34,10 +30,7 @@ sourceCompatibility = 1.8
 targetCompatibility = 1.8
 
 repositories {
-    maven {
-        name = "Sponge"
-        url = "https://repo.spongepowered.org/maven"
-    }
+    maven { url = "https://repo.spongepowered.org/maven" }
 }
 
 ext.forgeVersion = "14.23.5.2768"
