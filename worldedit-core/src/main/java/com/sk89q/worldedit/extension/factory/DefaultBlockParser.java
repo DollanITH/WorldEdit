@@ -84,9 +84,24 @@ class DefaultBlockParser extends InputParser<BaseBlock> {
         }
 
         if (!stateProperties.isEmpty() || block.getStateProperties().isEmpty()) {
-            applyStateProperties(block, stateProperties, context);
+            applyStateProperties(block, stateProperties, context,
+                    hasExplicitMetadata(originalInput, block.getData()));
         }
         return block;
+    }
+
+    private static boolean hasExplicitMetadata(String input, int data) {
+        int wildcardSeparator = input.indexOf('|');
+        String blockInput = wildcardSeparator >= 0 ? input.substring(0, wildcardSeparator) : input;
+        int metadataSeparator = blockInput.lastIndexOf(':');
+        if (metadataSeparator < 0) {
+            return false;
+        }
+        try {
+            return Integer.parseInt(blockInput.substring(metadataSeparator + 1)) == data;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
     }
 
     private static Map<String, String> parseStateProperties(String input) throws InputParseException {
@@ -131,7 +146,8 @@ class DefaultBlockParser extends InputParser<BaseBlock> {
         return open < 0 ? input : input.substring(0, open);
     }
 
-    private static void applyStateProperties(BaseBlock block, Map<String, String> requested, ParserContext context)
+    private static void applyStateProperties(BaseBlock block, Map<String, String> requested, ParserContext context,
+                                             boolean hasExplicitMetadata)
             throws InputParseException {
         World world = context.getWorld();
         Map<String, String> properties = requested;
@@ -155,10 +171,40 @@ class DefaultBlockParser extends InputParser<BaseBlock> {
                 if (baseProperties != null) {
                     properties = new LinkedHashMap<String, String>(baseProperties);
                     properties.putAll(requested);
+                    if (hasExplicitMetadata) {
+                        for (Map.Entry<String, String> entry : requested.entrySet()) {
+                            if (isMetadataProperty(world, block.getId(), entry.getKey())) {
+                                String metadataValue = baseProperties.get(entry.getKey());
+                                if (metadataValue != null) {
+                                    properties.put(entry.getKey(), metadataValue);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         block.setStateProperties(properties);
+    }
+
+    private static boolean isMetadataProperty(World world, int blockId, String propertyName) {
+        // A property is controlled by legacy metadata only if its value changes across data values.
+        String firstValue = null;
+        boolean foundValue = false;
+        for (int data = 0; data <= BaseBlock.MAX_DATA; data++) {
+            Map<String, String> properties = world.getBlockStateProperties(blockId, data);
+            String value = properties != null ? properties.get(propertyName) : null;
+            if (value == null) {
+                continue;
+            }
+            if (!foundValue) {
+                firstValue = value;
+                foundValue = true;
+            } else if (!firstValue.equals(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private BaseBlock parseLogic(String input, ParserContext context)

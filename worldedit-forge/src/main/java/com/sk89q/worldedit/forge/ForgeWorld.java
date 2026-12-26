@@ -387,6 +387,65 @@ public class ForgeWorld extends AbstractWorld {
     public List<String> getBlockIdSuggestions(String prefix) {
         String normalizedPrefix = prefix.toLowerCase(Locale.ROOT);
         Set<String> suggestions = new TreeSet<String>();
+
+        if (normalizedPrefix.matches("[0-9]+(?::[0-9]*)?")) {
+            int metadataSeparator = normalizedPrefix.indexOf(':');
+            String idPrefix = metadataSeparator >= 0
+                    ? normalizedPrefix.substring(0, metadataSeparator) : normalizedPrefix;
+            String metadataPrefix = metadataSeparator >= 0
+                    ? normalizedPrefix.substring(metadataSeparator + 1) : null;
+            for (ResourceLocation key : Block.REGISTRY.getKeys()) {
+                Block block = Block.REGISTRY.getObject(key);
+                String id = Integer.toString(Block.getIdFromBlock(block));
+                if (!id.startsWith(idPrefix)) {
+                    continue;
+                }
+                if (metadataPrefix == null) {
+                    suggestions.add(id);
+                } else {
+                    for (int metadata = 0; metadata <= BaseBlock.MAX_DATA; metadata++) {
+                        String value = Integer.toString(metadata);
+                        if (value.startsWith(metadataPrefix)) {
+                            suggestions.add(id + ":" + value);
+                        }
+                    }
+                }
+            }
+            return new ArrayList<String>(suggestions);
+        }
+
+        int firstColon = normalizedPrefix.indexOf(':');
+        int metadataSeparator = firstColon >= 0
+                ? normalizedPrefix.indexOf(':', firstColon + 1) : -1;
+        if (metadataSeparator < 0 && firstColon >= 0) {
+            String suffix = normalizedPrefix.substring(firstColon + 1);
+            if (suffix.matches("[0-9]*")) {
+                String blockName = normalizedPrefix.substring(0, firstColon);
+                String normalizedBlockName = blockName.indexOf(':') < 0 ? "minecraft:" + blockName : blockName;
+                if (Block.getBlockFromName(normalizedBlockName) != null) {
+                    metadataSeparator = firstColon;
+                }
+            }
+        }
+        if (metadataSeparator >= 0) {
+            String blockName = normalizedPrefix.substring(0, metadataSeparator);
+            String normalizedBlockName = blockName.indexOf(':') < 0 ? "minecraft:" + blockName : blockName;
+            Block block = Block.getBlockFromName(normalizedBlockName);
+            ResourceLocation key = block == null ? null : Block.REGISTRY.getNameForObject(block);
+            if (key == null || !key.toString().equalsIgnoreCase(normalizedBlockName)) {
+                return new ArrayList<String>(suggestions);
+            }
+            String metadataPrefix = normalizedPrefix.substring(metadataSeparator + 1);
+            String blockInput = prefix.substring(0, metadataSeparator);
+            for (int metadata = 0; metadata <= BaseBlock.MAX_DATA; metadata++) {
+                String value = Integer.toString(metadata);
+                if (value.startsWith(metadataPrefix)) {
+                    suggestions.add(blockInput + ":" + value);
+                }
+            }
+            return new ArrayList<String>(suggestions);
+        }
+
         for (ResourceLocation key : Block.REGISTRY.getKeys()) {
             String id = key.toString();
             int separator = id.indexOf(':');
@@ -394,6 +453,44 @@ public class ForgeWorld extends AbstractWorld {
             if (id.startsWith(normalizedPrefix)
                     || (id.startsWith("minecraft:") && path.startsWith(normalizedPrefix))) {
                 suggestions.add(id.startsWith("minecraft:") && !normalizedPrefix.contains(":") ? path : id);
+            }
+        }
+        return new ArrayList<String>(suggestions);
+    }
+
+    @Override
+    public List<String> getItemIdSuggestions(String prefix) {
+        String normalizedPrefix = prefix.toLowerCase(Locale.ROOT);
+        Set<String> suggestions = new TreeSet<String>();
+        int firstColon = normalizedPrefix.indexOf(':');
+        int metadataColon = firstColon >= 0 ? normalizedPrefix.indexOf(':', firstColon + 1) : -1;
+
+        if (normalizedPrefix.matches("[0-9]+(?::.*)?")) {
+            int metadataSeparator = normalizedPrefix.indexOf(':');
+            String idPrefix = metadataSeparator >= 0
+                    ? normalizedPrefix.substring(0, metadataSeparator) : normalizedPrefix;
+            String metadataSuffix = metadataSeparator >= 0
+                    ? prefix.substring(metadataSeparator) : "";
+            for (Item item : Item.REGISTRY) {
+                String id = Integer.toString(Item.getIdFromItem(item));
+                if (id.startsWith(idPrefix)) {
+                    suggestions.add(id + metadataSuffix);
+                }
+            }
+            return new ArrayList<String>(suggestions);
+        }
+
+        String registryPrefix = metadataColon >= 0
+                ? normalizedPrefix.substring(0, metadataColon) : normalizedPrefix;
+        String metadataSuffix = metadataColon >= 0 ? prefix.substring(metadataColon) : "";
+        for (ResourceLocation key : Item.REGISTRY.getKeys()) {
+            String id = key.toString();
+            int separator = id.indexOf(':');
+            String path = separator >= 0 ? id.substring(separator + 1) : id;
+            if (id.startsWith(registryPrefix)
+                    || (!registryPrefix.contains(":") && path.startsWith(registryPrefix))) {
+                // ItemParser requires a namespaced ID before an optional metadata suffix.
+                suggestions.add(id + metadataSuffix);
             }
         }
         return new ArrayList<String>(suggestions);

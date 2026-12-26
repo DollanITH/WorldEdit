@@ -32,18 +32,42 @@ import com.sk89q.worldedit.extension.input.ParserContext;
 import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.extent.Extent;
 import com.sk89q.worldedit.util.command.argument.CommandArgs;
+import com.sk89q.worldedit.util.command.argument.MissingArgumentException;
 import com.sk89q.worldedit.world.World;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class ItemParser extends SimpleCommand<BaseItem> {
 
     private final StringParser stringParser;
 
     public ItemParser(String name) {
-        stringParser = addParameter(new StringParser(name, "The item name", null));
+        this(name, null);
     }
 
-    public ItemParser(String name, String defaultSuggestion) {
-        stringParser = addParameter(new StringParser(name, "The item name", defaultSuggestion));
+    public ItemParser(String name, final String defaultSuggestion) {
+        stringParser = addParameter(new StringParser(name, "The item name", defaultSuggestion) {
+            @Override
+            public List<String> getSuggestions(CommandArgs args, CommandLocals locals) throws MissingArgumentException {
+                String prefix = args.next();
+                List<String> suggestions = Collections.emptyList();
+                Actor actor = locals.get(Actor.class);
+                if (actor instanceof Entity) {
+                    Extent extent = ((Entity) actor).getExtent();
+                    if (extent instanceof World) {
+                        suggestions = ((World) extent).getItemIdSuggestions(prefix);
+                    }
+                }
+
+                if (prefix.isEmpty() && defaultSuggestion != null && !suggestions.contains(defaultSuggestion)) {
+                    suggestions = new ArrayList<String>(suggestions);
+                    suggestions.add(0, defaultSuggestion);
+                }
+                return suggestions;
+            }
+        });
     }
 
     @Override

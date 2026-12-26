@@ -87,6 +87,16 @@ public interface World extends Extent {
     }
 
     /**
+     * Get item ID suggestions matching the given input prefix.
+     *
+     * @param prefix the input prefix
+     * @return matching item IDs, or an empty list when this platform cannot provide them
+     */
+    default List<String> getItemIdSuggestions(String prefix) {
+        return Collections.emptyList();
+    }
+
+    /**
      * Get block state suggestions for a partially entered block state string.
      *
      * @param input the partial block state input

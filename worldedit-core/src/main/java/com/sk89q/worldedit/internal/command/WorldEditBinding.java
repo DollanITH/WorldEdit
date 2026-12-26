@@ -49,12 +49,18 @@ import com.sk89q.worldedit.util.command.parametric.ParameterData;
 import com.sk89q.worldedit.util.command.parametric.ParameterException;
 import com.sk89q.worldedit.world.World;
 import com.sk89q.worldedit.world.biome.BaseBiome;
+import com.sk89q.worldedit.world.biome.BiomeData;
 import com.sk89q.worldedit.world.biome.Biomes;
 import com.sk89q.worldedit.world.registry.BiomeRegistry;
 
+import java.lang.annotation.Annotation;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Binds standard WorldEdit classes such as {@link Player} and {@link LocalSession}.
@@ -74,6 +80,12 @@ public class WorldEditBinding extends BindingHelper {
 
     @Override
     public List<String> getSuggestions(ParameterData parameter, String prefix, CommandLocals locals) {
+        Annotation classifier = parameter.getClassifier();
+        if (classifier instanceof Direction) {
+            return matchingSuggestions(Arrays.asList("west", "east", "south", "north", "up", "down",
+                    "me", "forward", "back", "left", "right"), prefix);
+        }
+
         if (parameter.getType() == BaseBlock.class || parameter.getType() == Pattern.class
                 || parameter.getType() == Mask.class) {
             Actor actor = locals.get(Actor.class);
@@ -91,7 +103,45 @@ public class WorldEditBinding extends BindingHelper {
                 }
             }
         }
+        if (parameter.getType() == BaseBiome.class) {
+            Actor actor = locals.get(Actor.class);
+            if (actor instanceof Entity) {
+                Extent extent = ((Entity) actor).getExtent();
+                if (extent instanceof World) {
+                    World world = (World) extent;
+                    BiomeRegistry registry = world.getWorldData().getBiomeRegistry();
+                    Set<String> suggestions = new TreeSet<String>();
+                    String normalizedPrefix = prefix.toLowerCase(Locale.ROOT);
+                    for (BaseBiome biome : registry.getBiomes()) {
+                        BiomeData data = registry.getData(biome);
+                        if (data != null && data.getName() != null) {
+                            // Biome names can contain spaces, while this binding consumes one token.
+                            String name = data.getName().replace(' ', '_');
+                            if (name.toLowerCase(Locale.ROOT).startsWith(normalizedPrefix)) {
+                                suggestions.add(name);
+                            }
+                        }
+                    }
+                    return new ArrayList<String>(suggestions);
+                }
+            }
+        }
+        if (parameter.getType() == TreeType.class) {
+            Set<String> aliases = prefix.isEmpty() ? TreeType.getPrimaryAliases() : TreeType.getAliases();
+            return matchingSuggestions(aliases, prefix);
+        }
         return super.getSuggestions(parameter, prefix);
+    }
+
+    private static List<String> matchingSuggestions(Iterable<String> candidates, String prefix) {
+        List<String> suggestions = new ArrayList<String>();
+        for (String candidate : candidates) {
+            if (candidate.regionMatches(true, 0, prefix, 0, prefix.length())) {
+                suggestions.add(candidate);
+            }
+        }
+        Collections.sort(suggestions, String.CASE_INSENSITIVE_ORDER);
+        return suggestions;
     }
 
     /**
@@ -327,7 +377,7 @@ public class WorldEditBinding extends BindingHelper {
                   behavior = BindingBehavior.CONSUMES,
                   consumedCount = 1)
     public BaseBiome getBiomeType(ArgumentStack context) throws ParameterException, WorldEditException {
-        String input = context.next();
+        String input = context.next().replace('_', ' ');
         if (input != null) {
             Actor actor = context.getContext().getLocals().get(Actor.class);
             World world;

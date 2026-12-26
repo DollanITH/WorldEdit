@@ -57,7 +57,7 @@ public class RegionFactoryParser implements CommandExecutor<RegionFactory> {
 
     @Override
     public List<String> getSuggestions(CommandArgs args, CommandLocals locals) throws MissingArgumentException {
-        return ArgumentUtils.getMatchingSuggestions(Lists.newArrayList("cuboid", "sphere", "cyl"), args.next());
+        return ArgumentUtils.getMatchingSuggestions(Lists.newArrayList("cuboid", "sphere", "cyl", "cylinder"), args.next());
     }
 
     @Override
